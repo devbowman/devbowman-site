@@ -7,6 +7,8 @@ import {projectId, dataset, apiVersion} from './sanity/env'
 import {schemaTypes} from './sanity/schemas'
 import {structure} from './sanity/structure'
 import {OhpSyncLayout} from './sanity/components/OhpSyncLayout'
+import {BulkPublish} from './sanity/components/BulkPublish'
+import {PublishIcon} from '@sanity/icons/Publish'
 
 export default defineConfig({
   name: 'default',
@@ -26,5 +28,7 @@ export default defineConfig({
         : actions,
   },
   plugins: [structureTool({structure}), visionTool({defaultApiVersion: apiVersion})],
+  // A "Publish" page in the top bar for putting many changes live at once.
+  tools: (prev) => [...prev, {name: 'publish', title: 'Publish', icon: PublishIcon, component: BulkPublish}],
   studio: {components: {layout: OhpSyncLayout}},
 })

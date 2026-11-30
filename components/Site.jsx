@@ -73,6 +73,54 @@ function Flower({size = 16}) {
   )
 }
 
+// The flower beside the current page doubles as the pink mode switch.
+function PinkSwitch({pink, toggle}) {
+  return (
+    <button
+      className="flower-btn"
+      onClick={toggle}
+      aria-pressed={pink}
+      aria-label={pink ? 'Back to white' : 'Pink mode'}
+      title={pink ? 'Back to white' : 'Pink mode'}
+    >
+      <Flower />
+    </button>
+  )
+}
+
+// Ryan's cursor: little pink sparkles that drift off and fade behind the pointer.
+function Sparkles() {
+  const layer = useRef(null)
+  useEffect(() => {
+    if (!matchMedia('(hover: hover) and (pointer: fine)').matches) return
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    let last = null
+    const onMove = (e) => {
+      if (last && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 14) return
+      last = {x: e.clientX, y: e.clientY}
+      const el = document.createElement('span')
+      const size = 22 + Math.random() * 12
+      el.className = 'spark'
+      el.style.width = el.style.height = `${size}px`
+      el.style.margin = `${-size / 2}px 0 0 ${-size / 2}px`
+      layer.current?.appendChild(el)
+      const dx = (Math.random() - 0.5) * 50
+      const dy = 10 + Math.random() * 30
+      const a = el.animate(
+        [
+          {transform: `translate(${e.clientX}px, ${e.clientY}px) scale(1)`, opacity: 1},
+          {transform: `translate(${e.clientX + dx}px, ${e.clientY + dy}px) scale(0)`, opacity: 0},
+        ],
+        {duration: 1400 + Math.random() * 2200, easing: 'linear'},
+      )
+      a.onfinish = () => el.remove()
+    }
+    addEventListener('pointermove', onMove, {passive: true})
+    return () => removeEventListener('pointermove', onMove)
+  }, [])
+  return <div className="sparks" ref={layer} aria-hidden="true" />
+}
+
 // "Dev", which flicks through the hand-lettered versions on hover.
 function Logo() {
   const [frame, setFrame] = useState(-1)
@@ -425,6 +473,24 @@ export default function Site({site, ohp, initial = null}) {
   const [sweep, setSweep] = useState(0)
   const scroller = useRef(null)
   const pill = useRef(null)
+  // Pink mode, remembered per visitor.
+  const [pink, setPink] = useState(false)
+  useEffect(() => {
+    try {
+      if (localStorage.getItem('mode') === 'pink') setPink(true)
+    } catch {}
+  }, [])
+  const togglePink = () =>
+    setPink((v) => {
+      document.documentElement.dataset.mode = v ? '' : 'pink'
+      try {
+        localStorage.setItem('mode', v ? 'plain' : 'pink')
+      } catch {}
+      return !v
+    })
+  useEffect(() => {
+    document.documentElement.dataset.mode = pink ? 'pink' : ''
+  }, [pink])
   const [knob, setKnob] = useState({x: 0, w: 0})
 
   const routeRef = useRef(route)
@@ -618,21 +684,24 @@ export default function Site({site, ohp, initial = null}) {
         <section className={`panel dev-panel${box ? ' locked' : ''}`} aria-label="Dev Bowman" ref={scroller}>
           <div className="shell">
             <aside className="side">
-              <button className="nav-link home-link" onClick={() => go({section: 'home'})} aria-label="Dev Bowman, home">
-                <Logo />
-                {route.section === 'home' && <Flower />}
-              </button>
+              <span className="nav-row">
+                <button className="nav-link home-link" onClick={() => go({section: 'home'})} aria-label="Dev Bowman, home">
+                  <Logo />
+                </button>
+                {route.section === 'home' && <PinkSwitch pink={pink} toggle={togglePink} />}
+              </span>
               <nav className="nav" aria-label="Main">
                 {SECTIONS.map((s) => (
-                  <button
-                    key={s}
-                    className="nav-link"
-                    aria-current={route.section === s ? 'page' : undefined}
-                    onClick={() => nav(s)}
-                  >
-                    <span>{LABELS[s]}</span>
-                    {route.section === s && <Flower />}
-                  </button>
+                  <span className="nav-row" key={s}>
+                    <button
+                      className="nav-link"
+                      aria-current={route.section === s ? 'page' : undefined}
+                      onClick={() => nav(s)}
+                    >
+                      {LABELS[s]}
+                    </button>
+                    {route.section === s && <PinkSwitch pink={pink} toggle={togglePink} />}
+                  </span>
                 ))}
               </nav>
             </aside>
@@ -659,6 +728,7 @@ export default function Site({site, ohp, initial = null}) {
         </section>
       </main>
 
+      <Sparkles />
       {box && <Lightbox keys={box.keys} i={box.i} photos={photos} people={people} step={step} close={() => setBox(null)} />}
     </div>
   )
