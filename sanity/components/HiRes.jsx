@@ -2,10 +2,10 @@ import {useCallback, useEffect, useMemo, useRef, useState} from 'react'
 import {Badge, Box, Button, Card, Flex, Grid, Heading, Stack, Text} from '@sanity/ui'
 import {useClient} from 'sanity'
 
-// "Hi-res": every photo smaller than LIMIT pixels on its long side, and a drop zone for the originals.
-// Each dropped file is matched to its low-res copy by how it looks (so file names don't matter),
-// then swapped in everywhere that photo is used: its shoot, the home page, About, Select covers.
-// People, Selects, captions and the photo's place on the home page all stay.
+// "Hi-res": a drop zone that compares each file with every photo on the site by how it looks (file names don't matter).
+// Bigger version of a photo you have: uploaded, swapped in everywhere that photo is used (its shoots, the home page,
+// About, Select covers), and the old file deleted once nothing uses it. Same size or smaller: nothing uploaded.
+// Not on the site: nothing uploaded unless you pick a shoot for it. Below it, every photo under LIMIT px.
 const LIMIT = 2000
 
 const QUERY = `*[_type == "project" && !(_id in path("drafts.**"))] | order(coalesce(orderRank, "") asc){
@@ -106,29 +106,75 @@ export function HiRes() {
   const lowList = useMemo(() => low.flatMap((s) => s.imgs.map((i) => ({...i, shoot: s._id, title: s.title}))), [low])
   const total = lowList.length
 
+  const allList = useMemo(() => (shoots || []).flatMap((s) => s.imgs.map((i) => ({...i, shoot: s._id, title: s.title}))), [shoots])
+  const pixels = (ref) => {
+    const p = parse(ref)
+    return p ? p.w * p.h : 0
+  }
+
   const hashOf = async (ref) => {
     if (!hashes.current.has(ref)) hashes.current.set(ref, dhash(await loadImg(url(ref, 256))))
     return hashes.current.get(ref)
   }
 
-  const replace = async (oldRef, file) => {
+  // Upload once, point every use of the old file(s) at it, then delete the old files nothing uses any more.
+  const replace = async (oldRefs, file) => {
     const asset = await client.assets.upload('image', file, {filename: file.name})
     const newRef = asset._id
-    const docs = await client.fetch('*[references($r)]', {r: oldRef}, {perspective: 'raw'})
-    const tx = client.transaction()
-    for (const doc of docs) {
-      const copy = structuredClone(doc)
-      if (swapRefs(copy, oldRef, newRef)) {
-        const {_rev, _updatedAt, _createdAt, ...rest} = copy
-        tx.createOrReplace(rest)
+    for (const oldRef of oldRefs) {
+      if (oldRef === newRef) continue
+      const docs = await client.fetch('*[references($r)]', {r: oldRef}, {perspective: 'raw'})
+      const tx = client.transaction()
+      for (const doc of docs) {
+        const copy = structuredClone(doc)
+        if (swapRefs(copy, oldRef, newRef)) {
+          const {_rev, _updatedAt, _createdAt, ...rest} = copy
+          tx.createOrReplace(rest)
+        }
       }
+      await tx.commit()
+      hashes.current.delete(oldRef)
+      const still = await client.fetch('count(*[references($r)])', {r: oldRef}, {perspective: 'raw'})
+      if (still === 0) await client.delete(oldRef).catch(() => null) // Sanity refuses if anything still uses it
     }
-    await tx.commit({visibility: 'async'})
-    hashes.current.delete(oldRef)
     return newRef
   }
 
+  // A photo that isn't on the site yet: add it to a shoot (live; tag people on it afterwards).
+  const addTo = async (entry, shootId) => {
+    note(entry.name, {status: 'Adding…', shootOptions: null})
+    try {
+      const asset = await client.assets.upload('image', entry.file, {filename: entry.file.name})
+      const item = {_type: 'image', _key: Math.random().toString(36).slice(2, 12), asset: {_type: 'reference', _ref: asset._id}}
+      const ids = [shootId, 'drafts.' + shootId]
+      const existing = await client.fetch('*[_id in $ids]._id', {ids}, {perspective: 'raw'})
+      const tx = client.transaction()
+      for (const id of existing) tx.patch(id, (p) => p.setIfMissing({images: []}).append('images', [item]))
+      await tx.commit()
+      note(entry.name, {status: `Added to ${shoots.find((x) => x._id === shootId)?.title}. Open that shoot to tag who's in it.`, ref: asset._id, file: null})
+    } catch (e) {
+      note(entry.name, {status: `Couldn't add: ${e.message || e}`})
+    }
+    load()
+  }
+
   const note = (name, patch) => setLog((l) => l.map((x) => (x.name === name ? {...x, ...patch} : x)))
+
+  // Upload only if the file is bigger than every copy already on the site.
+  const upgrade = async (f, bmp, refs, title) => {
+    const have = Math.max(...refs.map(pixels))
+    if (bmp.width * bmp.height <= have * 1.05) {
+      const p = parse(refs.find((r) => pixels(r) === have))
+      note(f.name, {status: `Already on your site at ${p.w}×${p.h}, same size or bigger. Nothing uploaded.`, ref: refs[0], options: null, file: null})
+      return
+    }
+    note(f.name, {status: 'Replacing…', ref: refs[0], options: null})
+    await replace(refs, f)
+    note(f.name, {
+      status: `Replaced with ${bmp.width}×${bmp.height}${title ? ` · ${title}` : ''}${refs.length > 1 ? ` (and ${refs.length - 1} duplicate${refs.length > 2 ? 's' : ''})` : ''}`,
+      file: null,
+    })
+  }
 
   const handle = async (files) => {
     files = files.filter((f) => f.type.startsWith('image/'))
@@ -137,41 +183,42 @@ export function HiRes() {
     target.current = null
     setLog((l) => [...files.map((f) => ({name: f.name, status: 'Looking…'})), ...l])
 
-    // Clicked a photo first: that file replaces that photo.
+    // Clicked a photo first: that file replaces that photo (if it's bigger).
     if (chosen) {
       const f = files[0]
       try {
-        await replace(chosen, f)
-        note(f.name, {status: 'Replaced', ref: chosen})
+        await upgrade(f, await createImageBitmap(f), [chosen])
       } catch (e) {
         note(f.name, {status: `Couldn't replace: ${e.message || e}`})
       }
       return load()
     }
 
-    for (const ref of lowList.map((x) => x.ref)) await hashOf(ref).catch(() => null)
-    const taken = new Set()
+    // Compare against every photo on the site, not just the low-res ones. Nothing is uploaded until we know.
+    await Promise.all(allList.map((x) => hashOf(x.ref).catch(() => null)))
     for (const f of files) {
       try {
         const bmp = await createImageBitmap(f)
+        const byRatio = new Map()
         const scored = []
-        for (const p of lowList) {
-          if (taken.has(p.ref)) continue
+        for (const p of allList) {
           const h = hashes.current.get(p.ref)
           if (!h) continue
           const {w, h: ht} = parse(p.ref)
-          const best = Math.min(...cropHashes(bmp, w / ht).map((x) => dist(x, h)))
-          scored.push({p, d: best})
+          const key = (w / ht).toFixed(2)
+          if (!byRatio.has(key)) byRatio.set(key, cropHashes(bmp, w / ht))
+          scored.push({p, d: Math.min(...byRatio.get(key).map((x) => dist(x, h)))})
         }
         scored.sort((a, b) => a.d - b.d)
-        const [a, b] = scored
-        if (a && a.d <= 26 && (!b || b.d - a.d >= 12)) {
-          taken.add(a.p.ref)
-          note(f.name, {status: 'Replacing…', ref: a.p.ref})
-          await replace(a.p.ref, f)
-          note(f.name, {status: `Replaced · ${a.p.title}`})
+        const sure = scored.filter((x) => x.d <= 26)
+        if (sure.length) {
+          // Every copy of this photo on the site (the same picture can sit in more than one shoot).
+          const refs = [...new Set(sure.map((x) => x.p.ref))]
+          await upgrade(f, bmp, refs, sure[0].p.title)
+        } else if (scored[0] && scored[0].d <= 60) {
+          note(f.name, {status: 'Not sure which photo this is. Pick it, or say it’s new:', file: f, bmp, options: scored.slice(0, 4).map((x) => x.p)})
         } else {
-          note(f.name, {status: 'Not sure which photo this is. Pick it:', file: f, options: scored.slice(0, 4).map((x) => x.p)})
+          note(f.name, {status: 'Not on your site yet. Nothing uploaded.', file: f, shootOptions: true})
         }
       } catch (e) {
         note(f.name, {status: `Couldn't read this file: ${e.message || e}`})
@@ -181,10 +228,8 @@ export function HiRes() {
   }
 
   const choose = async (entry, ref) => {
-    note(entry.name, {status: 'Replacing…', options: null, ref})
     try {
-      await replace(ref, entry.file)
-      note(entry.name, {status: 'Replaced', file: null})
+      await upgrade(entry.file, entry.bmp || (await createImageBitmap(entry.file)), [ref])
     } catch (e) {
       note(entry.name, {status: `Couldn't replace: ${e.message || e}`})
     }
@@ -201,9 +246,11 @@ export function HiRes() {
       <Stack space={4}>
         <Heading size={2}>Hi-res</Heading>
         <Text muted size={1}>
-          Photos under {LIMIT}px on their longest side. Drop your originals below, as many as you like, in any order and with any
-          file names: each one is matched to its low-res copy by how it looks and swapped in everywhere that photo is used. Its people,
-          Selects, caption and spot on the home page stay. Or click a photo to replace just that one. Changes go live in about a minute.
+          Drop photos below, as many as you like, with any file names. Each one is compared with every photo on your site by how it
+          looks, before anything is uploaded. If it's a bigger version of a photo you have, it replaces it everywhere it's used (people,
+          Selects, caption and home page spot stay) and the old file is deleted. If you already have it at the same size or bigger,
+          nothing is uploaded. If it isn't on your site, nothing is uploaded unless you choose a shoot to add it to. Below: photos under{' '}
+          {LIMIT}px; click one to replace just that one. Changes go live in about a minute.
         </Text>
 
         <Card
@@ -259,7 +306,25 @@ export function HiRes() {
                           <img src={url(p.ref, 160)} alt="" style={{display: 'block', width: 80, height: 100, objectFit: 'cover'}} />
                         </Card>
                       ))}
+                      <Button mode="ghost" text="It’s a new photo" onClick={() => note(x.name, {status: 'Not on your site yet. Nothing uploaded.', options: null, shootOptions: true})} />
                       <Button mode="bleed" text="Skip" onClick={() => note(x.name, {status: 'Skipped', options: null, file: null})} />
+                    </Flex>
+                  )}
+                  {x.shootOptions && x.file && (
+                    <Flex gap={2} align="center" wrap="wrap">
+                      <select
+                        defaultValue=""
+                        onChange={(e) => e.currentTarget.value && addTo(x, e.currentTarget.value)}
+                        style={{font: 'inherit', fontSize: 13, padding: '4px 6px'}}
+                      >
+                        <option value="">Add it to a shoot…</option>
+                        {(shoots || []).map((sh) => (
+                          <option key={sh._id} value={sh._id}>
+                            {sh.title}
+                          </option>
+                        ))}
+                      </select>
+                      <Button mode="bleed" text="Skip" onClick={() => note(x.name, {status: 'Skipped', shootOptions: null, file: null})} />
                     </Flex>
                   )}
                 </Stack>

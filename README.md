@@ -22,7 +22,7 @@ In the Studio, open **Publish** in the top bar. It lists every shoot, person, Se
 
 ## Swapping in hi-res originals
 
-In the Studio, open **Hi-res** in the top bar. It lists every photo under 2000px. Drop the originals in (any number, any file names): each is matched to its low-res copy by how it looks and replaced everywhere it's used, keeping its people, Selects, caption and spot on the home page. If it isn't sure, it shows its best guesses to pick from. You can also click one photo to replace just that one.
+In the Studio, open **Hi-res** in the top bar and drop photos in (any number, any file names). Each is compared with every photo on the site by how it looks before anything is uploaded: a bigger version replaces the old one everywhere it is used (keeping people, Selects, caption and home page spot) and the old file is deleted; a copy you already have at the same size or bigger is skipped; a photo not on the site is skipped unless you pick a shoot to add it to. Below the drop zone it lists every photo under 2000px; click one to replace just that one.
 
 ## Adding work
 
