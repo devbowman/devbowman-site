@@ -3,6 +3,7 @@
 import {Fragment, useCallback, useEffect, useMemo, useRef, useState} from 'react'
 import {LOGO_FRAMES} from './logoFrames'
 import {autoRows, resolveRows} from '../lib/layout'
+import {createSweep} from './sweep'
 
 // Two sides, switched by the pill at the top: Ryan's site, and ONE HOUR PHOTO.
 const PANELS = ['dev', 'ohp']
@@ -474,7 +475,6 @@ export default function Site({site, ohp, initial = null}) {
   const [route, setRoute] = useState(() => initial || {panel: 'dev', section: 'home', item: null})
   const [modes, setModes] = useState({people: 'index', collections: 'grid'})
   const [box, setBox] = useState(null) // {keys, i}
-  const [sweep, setSweep] = useState(0)
   const scroller = useRef(null)
   const pill = useRef(null)
   // Pink mode, remembered per visitor.
@@ -497,13 +497,24 @@ export default function Site({site, ohp, initial = null}) {
   }, [pink])
   const [knob, setKnob] = useState({x: 0, w: 0})
 
+  // Ryan's page-change sweep: snapshot the page, change it underneath, sweep the snapshot away.
+  const sweepLayer = useRef(null)
+  const sweepCanvas = useRef(null)
+  const sweeper = useRef(null)
+  useEffect(() => {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    sweeper.current = createSweep(sweepLayer.current, sweepCanvas.current)
+    return () => sweeper.current?.clear()
+  }, [])
+  const wipe = () => sweeper.current?.start(scroller.current)
+
   const routeRef = useRef(route)
   const go = useCallback((next, push = true) => {
     const cur = routeRef.current
     const r = {panel: 'dev', section: 'home', item: null, ...next}
     setBox(null)
     if (r.panel === 'dev' && cur.panel === 'dev' && (cur.section !== r.section || cur.item !== r.item)) {
-      setSweep((n) => n + 1)
+      wipe()
       scroller.current?.scrollTo({top: 0})
     }
     if (push) {
@@ -546,8 +557,9 @@ export default function Site({site, ohp, initial = null}) {
   const mode = route.item ? 'index' : modes[route.section]
   const setMode = (m) => {
     setModes((s) => ({...s, [route.section]: m}))
+    if (m === mode) return
     if (route.item && m === 'grid') go({section: route.section})
-    setSweep((n) => n + 1)
+    else wipe()
   }
   // In the index view with nobody picked yet, show the first one (on wide screens).
   const shownPerson = person || (route.section === 'people' && mode === 'index' ? people[0] : null)
@@ -711,7 +723,6 @@ export default function Site({site, ohp, initial = null}) {
             </aside>
             <div className={`view view-${route.section}`}>{view}</div>
           </div>
-          {sweep > 0 && <div className="sweep" key={sweep} aria-hidden="true" />}
         </section>
 
         <section className="panel ohp-panel" aria-label="ONE HOUR PHOTO">
@@ -732,6 +743,9 @@ export default function Site({site, ohp, initial = null}) {
         </section>
       </main>
 
+      <div className="sweep-layer" ref={sweepLayer} aria-hidden="true">
+        <canvas ref={sweepCanvas} />
+      </div>
       <Sparkles />
       {box && <Lightbox keys={box.keys} i={box.i} photos={photos} people={people} step={step} close={() => setBox(null)} />}
     </div>

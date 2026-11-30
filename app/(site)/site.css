@@ -163,16 +163,10 @@ img { max-width: 100%; }
 .site .inline:hover { color: var(--link); }
 @media (max-width: 700px) { .about { grid-template-columns: 1fr; row-gap: 22px; } }
 
-/* The page-change sweep: a pink-to-coral wash that passes over and clears */
-.sweep { position: sticky; top: 0; height: 0; z-index: 30; pointer-events: none; }
-.sweep::before {
-  content: ''; position: absolute; left: 0; top: 0; width: 100%; height: calc(100vh - var(--band));
-  background: linear-gradient(90deg, var(--link) 0%, var(--accent) 38%, rgba(255, 255, 255, 0) 72%);
-  transform: translateX(-100%); opacity: 0.9;
-  animation: sweep 0.9s cubic-bezier(0.6, 0, 0.2, 1) forwards;
-}
-@keyframes sweep { 0% { transform: translateX(-100%); opacity: 0.9; } 55% { opacity: 0.75; } 100% { transform: translateX(110%); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .sweep { display: none; } }
+/* Ryan's page-change sweep (components/sweep.js): the old page as a snapshot, clipped away behind a WebGL band */
+.sweep-layer { position: fixed; left: 0; right: 0; top: var(--band); bottom: 0; z-index: 30; pointer-events: none; overflow: hidden; }
+.sweep-layer canvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; }
+.sweep-layer .ghost { position: absolute; inset: 0; width: 100% !important; height: 100%; overflow: hidden; background: var(--paper); z-index: 1; }
 
 /* Lightbox: white, the photo centered, Prev Next Close top right, caption bottom left */
 .lightbox { position: fixed; inset: 0; z-index: 40; background: var(--paper); display: flex; align-items: center; justify-content: center; padding: 60px var(--pad) 60px; -webkit-tap-highlight-color: transparent; }
