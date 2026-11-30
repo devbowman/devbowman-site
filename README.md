@@ -22,11 +22,11 @@ In the Studio, open **Publish** in the top bar. It lists every shoot, person, Se
 
 ## Swapping in hi-res originals
 
-In the Studio, open **Hi-res** in the top bar and drop photos in (any number, any file names). Each is compared with every photo on the site by how it looks before anything is uploaded: a bigger version replaces the old one everywhere it is used (keeping people, Selects, caption and home page spot) and the old file is deleted; a copy you already have at the same size or bigger is skipped; a photo not on the site is skipped unless you pick a shoot to add it to. Below the drop zone it lists every photo under 2000px; click one to replace just that one.
+In the Studio, open **Hi-res** in the top bar and drop photos in (any number, any file names). Each is compared with every photo on the site by how it looks before anything is uploaded: a bigger version replaces the old one everywhere it is used (keeping people, Selects and home page spot) and the old file is deleted; a copy you already have at the same size or bigger is skipped; a photo not on the site is skipped unless you pick a shoot to add it to. Below the drop zone it lists every photo under 2000px; click one to replace just that one.
 
 ## Adding work
 
-Go to `https://dev.pictures/studio`, create a Shoot (a folder for one shoot's photos), drag images in, and on each photo set *People*, *Selects* and an optional *Caption* (e.g. film stock and date). Publish. The site picks it up within about a minute.
+Go to `https://dev.pictures/studio`, create a Shoot (a folder for one shoot's photos), drag images in, and on each photo set *People* and *Selects*. Publish. The site picks it up within about a minute.
 
 ## Fonts
 

@@ -52,7 +52,7 @@ export const project = defineType({
               name: 'caption',
               title: 'Caption',
               type: 'string',
-              description: 'Optional. Shown under the photo when it is opened, e.g. "Kodak Portra 160, April 2025".',
+              hidden: true, // no longer shown on the site; kept so old notes aren't lost
             }),
             defineField({name: 'alt', title: 'Description (for screen readers)', type: 'string'}),
           ],

@@ -248,7 +248,7 @@ export function HiRes() {
         <Text muted size={1}>
           Drop photos below, as many as you like, with any file names. Each one is compared with every photo on your site by how it
           looks, before anything is uploaded. If it's a bigger version of a photo you have, it replaces it everywhere it's used (people,
-          Selects, caption and home page spot stay) and the old file is deleted. If you already have it at the same size or bigger,
+          Selects and home page spot stay) and the old file is deleted. If you already have it at the same size or bigger,
           nothing is uploaded. If it isn't on your site, nothing is uploaded unless you choose a shoot to add it to. Below: photos under{' '}
           {LIMIT}px; click one to replace just that one. Changes go live in about a minute.
         </Text>

@@ -423,7 +423,6 @@ function Lightbox({keys, i, photos, people, step, close}) {
       {next && next !== p && <link rel="preload" as="image" href={sized(next.src, 2200)} />}
       <p className="lb-cap">
         {names.join(', ') || p.project || ''}
-        {p.caption && <span className="cap-src">{p.caption}</span>}
       </p>
     </div>
   )
