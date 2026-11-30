@@ -95,25 +95,35 @@ function Sparkles() {
     if (!matchMedia('(hover: hover) and (pointer: fine)').matches) return
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
     let last = null
-    const onMove = (e) => {
-      if (last && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 14) return
-      last = {x: e.clientX, y: e.clientY}
+    const spawn = (x, y) => {
       const el = document.createElement('span')
-      const size = 22 + Math.random() * 12
+      const size = 12 + Math.random() * 10
       el.className = 'spark'
       el.style.width = el.style.height = `${size}px`
       el.style.margin = `${-size / 2}px 0 0 ${-size / 2}px`
       layer.current?.appendChild(el)
-      const dx = (Math.random() - 0.5) * 50
-      const dy = 10 + Math.random() * 30
+      // Each one starts a little off the pointer and drifts down and out, so they gather like a swarm.
+      const sx = x + (Math.random() - 0.5) * 18
+      const sy = y + (Math.random() - 0.5) * 18
+      const dx = (Math.random() - 0.5) * 60
+      const dy = 8 + Math.random() * 36
       const a = el.animate(
         [
-          {transform: `translate(${e.clientX}px, ${e.clientY}px) scale(1)`, opacity: 1},
-          {transform: `translate(${e.clientX + dx}px, ${e.clientY + dy}px) scale(0)`, opacity: 0},
+          {transform: `translate(${sx}px, ${sy}px) scale(1)`, opacity: 1},
+          {transform: `translate(${sx + dx}px, ${sy + dy}px) scale(0)`, opacity: 0},
         ],
-        {duration: 1400 + Math.random() * 2200, easing: 'linear'},
+        {duration: 1200 + Math.random() * 2400, easing: 'linear'},
       )
       a.onfinish = () => el.remove()
+    }
+    const onMove = (e) => {
+      if (last && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 6) return
+      last = {x: e.clientX, y: e.clientY}
+      const n = 2 + Math.floor(Math.random() * 2)
+      for (let i = 0; i < n; i++) spawn(e.clientX, e.clientY)
+      // Keep the swarm from piling up on long, fast moves.
+      const kids = layer.current?.children
+      while (kids && kids.length > 90) kids[0].remove()
     }
     addEventListener('pointermove', onMove, {passive: true})
     return () => removeEventListener('pointermove', onMove)
