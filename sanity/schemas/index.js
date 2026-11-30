@@ -17,7 +17,7 @@ export const project = defineType({
       name: 'title',
       title: 'Title',
       type: 'string',
-      description: 'Shown when someone hovers the project in Selects, e.g. "Rolling Stone" or "Nike".',
+      description: 'For finding it in the Studio, e.g. "Kara Young for Interview". Who is in each photo and which Collections it belongs to are set on the photos themselves.',
       validation: (r) => r.required(),
     }),
     defineField({
@@ -35,10 +35,23 @@ export const project = defineType({
           fields: [
             defineField({
               name: 'tags',
-              title: 'Tags',
               type: 'array',
-              description: 'Used by the filter on Selects.',
+              title: 'Collections',
+              description: 'Which Collections this photo shows up in.',
               of: [defineArrayMember({type: 'reference', to: [{type: 'category'}]})],
+            }),
+            defineField({
+              name: 'people',
+              title: 'People',
+              type: 'array',
+              description: 'Who is in the photo. Everyone tagged here gets a name in the People list.',
+              of: [defineArrayMember({type: 'reference', to: [{type: 'person'}]})],
+            }),
+            defineField({
+              name: 'caption',
+              title: 'Caption',
+              type: 'string',
+              description: 'Optional. Shown under the photo when it is opened, e.g. "Kodak Portra 160, April 2025".',
             }),
             defineField({name: 'alt', title: 'Description (for screen readers)', type: 'string'}),
           ],
@@ -76,7 +89,7 @@ export const siteSettings = defineType({
       name: 'portrait',
       title: 'Portrait',
       type: 'image',
-      description: 'Shown at the top of the "Dev Bowman" panel.',
+      description: 'Used on About when there are no About photos.',
       options: {hotspot: true},
       fields: [defineField({name: 'alt', title: 'Description (for screen readers)', type: 'string'})],
     }),
@@ -84,8 +97,24 @@ export const siteSettings = defineType({
       name: 'bio',
       title: 'Bio',
       type: 'array',
-      description: 'The text on the "Dev Bowman" panel. Each paragraph is its own block.',
+      description: 'The text on About. Each paragraph is its own block.',
       of: [defineArrayMember({type: 'block', styles: [{title: 'Normal', value: 'normal'}], lists: []})],
+    }),
+    defineField({
+      name: 'aboutPhotos',
+      title: 'About photos',
+      type: 'array',
+      description: 'Shown on About, fading from one to the next. Leave empty to use the Portrait.',
+      options: {layout: 'grid'},
+      of: [defineArrayMember({type: 'image', options: {hotspot: true}})],
+    }),
+    defineField({
+      name: 'home',
+      title: 'Home page',
+      type: 'array',
+      description:
+        'The collage on the home page, top to bottom. Each row holds one or two photos. Leave empty and the site lays out the newest photos for you.',
+      of: [defineArrayMember({type: 'homeRow'})],
     }),
     defineField({name: 'email', title: 'Contact email', type: 'string'}),
     defineField({
@@ -100,7 +129,7 @@ export const siteSettings = defineType({
       title: 'ONE HOUR PHOTO intro',
       type: 'text',
       rows: 2,
-      description: 'The line at the top of the ONE HOUR PHOTO tab. It links to your Substack.',
+      description: 'The line at the top of the ONE HOUR PHOTO side. It links to your Substack.',
     }),
     defineField({
       name: 'links',
@@ -224,12 +253,33 @@ export const ohpCover = defineType({
 
 export const category = defineType({
   name: 'category',
-  title: 'Tag',
+  title: 'Collection',
   type: 'document',
   orderings: [orderRankOrdering],
   fields: [
     orderRankField({type: 'category', newItemPosition: 'after'}),
     defineField({name: 'title', title: 'Name', type: 'string', validation: (r) => r.required()}),
+    defineField({
+      name: 'intro',
+      title: 'Intro',
+      type: 'text',
+      rows: 3,
+      description: 'Two or three sentences shown above the photos.',
+    }),
+    defineField({
+      name: 'cover',
+      title: 'Cover',
+      type: 'image',
+      options: {hotspot: true},
+      description: 'Optional. The photo on the Collections page. Leave empty to use the first photo.',
+    }),
+    defineField({
+      name: 'color',
+      title: 'Color',
+      type: 'string',
+      description: 'Optional. The name turns this color on hover, e.g. #5A61FD.',
+      validation: (r) => r.regex(/^#[0-9a-fA-F]{6}$/, {name: 'hex color'}),
+    }),
     defineField({
       name: 'photos',
       title: 'Photos with this tag',
@@ -239,7 +289,96 @@ export const category = defineType({
       components: {input: TaggedPhotos},
     }),
   ],
-  preview: {select: {title: 'title'}},
+  preview: {select: {title: 'title', media: 'cover'}},
 })
 
-export const schemaTypes = [project, siteSettings, ohpCover, category]
+export const person = defineType({
+  name: 'person',
+  title: 'Person',
+  type: 'document',
+  fields: [
+    defineField({name: 'name', title: 'Name', type: 'string', validation: (r) => r.required()}),
+    defineField({
+      name: 'color',
+      title: 'Color',
+      type: 'string',
+      description: 'Optional. The name turns this color on hover, e.g. #B55C0A. Leave empty for one picked from the name.',
+      validation: (r) => r.regex(/^#[0-9a-fA-F]{6}$/, {name: 'hex color'}),
+    }),
+    defineField({
+      name: 'hidden',
+      title: 'Leave out of the People list',
+      type: 'boolean',
+      initialValue: false,
+    }),
+  ],
+  orderings: [{title: 'Name', name: 'name', by: [{field: 'name', direction: 'asc'}]}],
+  preview: {select: {title: 'name', hidden: 'hidden'}, prepare: ({title, hidden}) => ({title, subtitle: hidden ? 'Hidden' : undefined})},
+})
+
+const SIZES = [
+  {title: 'Extra small', value: 'XS'},
+  {title: 'Small', value: 'S'},
+  {title: 'Medium', value: 'M'},
+  {title: 'Large', value: 'L'},
+  {title: 'Extra large', value: 'XL'},
+  {title: 'Huge', value: 'XXL'},
+  {title: 'Full width', value: 'FULL'},
+]
+
+export const homeItem = defineType({
+  name: 'homeItem',
+  title: 'Photo',
+  type: 'object',
+  fields: [
+    defineField({
+      name: 'image',
+      title: 'Photo',
+      type: 'image',
+      options: {hotspot: true},
+      description: 'Pick one you already uploaded (Select → Browse) or drop in a new one.',
+      validation: (r) => r.required(),
+    }),
+    defineField({name: 'size', title: 'Size', type: 'string', options: {list: SIZES}, initialValue: 'M'}),
+    defineField({
+      name: 'x',
+      title: 'Position',
+      type: 'string',
+      description: 'left, center, right, or a column from 1 to 24.',
+      initialValue: 'center',
+      validation: (r) => r.regex(/^(left|center|right|[1-9]|1[0-9]|2[0-4])$/, {name: 'position'}),
+    }),
+    defineField({
+      name: 'y',
+      title: 'Line up',
+      type: 'string',
+      options: {list: ['top', 'center', 'bottom'], layout: 'radio', direction: 'horizontal'},
+      initialValue: 'top',
+    }),
+  ],
+  preview: {
+    select: {media: 'image', size: 'size', x: 'x'},
+    prepare: ({media, size, x}) => ({title: [size, x].filter(Boolean).join(' · '), media}),
+  },
+})
+
+export const homeRow = defineType({
+  name: 'homeRow',
+  title: 'Row',
+  type: 'object',
+  fields: [
+    defineField({
+      name: 'items',
+      title: 'Photos',
+      type: 'array',
+      of: [defineArrayMember({type: 'homeItem'})],
+      validation: (r) => r.min(1).max(2),
+    }),
+  ],
+  preview: {
+    select: {a: 'items.0.image', b: 'items.1.image', n: 'items'},
+    prepare: ({a, n}) => ({title: `${(n && Object.keys(n).length) || 0} photo row`, media: a}),
+  },
+})
+
+export const schemaTypes = [project, siteSettings, ohpCover, category, person, homeItem, homeRow]

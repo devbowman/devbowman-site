@@ -1,2 +1,6 @@
 # Every Studio address is served by the one Studio page.
 /studio/*  /studio  200
+# Old tag addresses from the previous design.
+/bridal  /weddings  301
+/events  /parties  301
+/all  /  301

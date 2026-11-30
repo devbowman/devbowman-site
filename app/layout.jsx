@@ -3,7 +3,7 @@ import {client} from '../lib/sanity'
 const base = {
   metadataBase: new URL('https://dev.pictures'),
   title: 'Dev Bowman',
-  description: 'Dev Bowman is a photographer, writer, and editor in Brooklyn, and the creator of ONE HOUR PHOTO.',
+  description: 'Dev Bowman, film photographer based in Brooklyn, and the creator of ONE HOUR PHOTO.',
   alternates: {canonical: '/'},
   openGraph: {title: 'Dev Bowman', siteName: 'Dev Bowman', type: 'website', url: 'https://dev.pictures'},
 }
@@ -11,7 +11,7 @@ const base = {
 // The favicon comes from Site settings in the Studio; the pink dot is the fallback.
 export async function generateMetadata() {
   let url = null
-  try {
+  if (!process.env.SANITY_FIXTURE) try {
     url = await client.fetch(`*[_id == "siteSettings"][0].favicon.asset->url`)
   } catch {}
   const sized = (n) => `${url}?w=${n}&h=${n}&fit=crop&auto=format`

@@ -1,34 +1,276 @@
 'use client'
 
-import {useCallback, useEffect, useRef, useState} from 'react'
+import {Fragment, useCallback, useEffect, useMemo, useRef, useState} from 'react'
+import {LOGO_FRAMES} from './logoFrames'
+import {autoRows, resolveRows} from '../lib/layout'
 
-const ORDER = ['about', 'selects', 'ohp']
-const LABELS = {about: 'Dev Bowman', selects: 'Selects', ohp: 'ONE HOUR PHOTO'}
-const ALIASES = {index: 'selects'} // old links keep working
+// Two sides, switched by the pill at the top: Ryan's site, and ONE HOUR PHOTO.
+const PANELS = ['dev', 'ohp']
+const PANEL_LABELS = {dev: 'Dev Bowman', ohp: 'ONE HOUR PHOTO'}
+const SECTIONS = ['people', 'collections', 'about']
+const LABELS = {people: 'People', collections: 'Collections', about: 'About'}
 
-// Shown until a bio is written in the Studio (Site settings).
-const FALLBACK_BIO = [
-  'Dev Bowman is a photographer, writer, and editor based in Brooklyn, New York.',
-  'His work has been published in Interview, Nylon, PAPER, Rolling Stone, The Cut, Vanity Fair, InStyle, Forbes and more.',
-]
-const FALLBACK_EMAIL = 'dev@onehour.photo'
+const FALLBACK_EMAIL = 'dev@dev.pictures'
+const WIDTHS = [480, 800, 1200, 1600, 2200]
 
-function hash(s) {
-  let h = 2166136261
-  for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619)
-  return h >>> 0
+// ---------- addresses ----------
+// dev.pictures/#people/catherine-cohen, #collections/parties, #about, #ohp. Old links still land somewhere sensible.
+export function parseRoute(hash = '') {
+  const [a = '', b = ''] = decodeURIComponent(hash.replace(/^#\/?/, '')).split('/')
+  if (a === 'ohp') return {panel: 'ohp', section: 'home', item: null}
+  if (SECTIONS.includes(a)) return {panel: 'dev', section: a, item: b || null}
+  return {panel: 'dev', section: 'home', item: null} // '', selects, index, anything else
+}
+function toHash(r) {
+  if (r.panel === 'ohp') return '#ohp'
+  if (r.section === 'home') return ''
+  return '#' + r.section + (r.item ? '/' + r.item : '')
+}
+
+// ---------- pieces ----------
+const sized = (src, w) => `${src}${src.includes('?') ? '&' : '?'}w=${w}`
+
+function Img({p, sizes = '50vw', className, cover, eager}) {
+  const [ready, setReady] = useState(false)
+  if (!p) return null
+  const max = Math.max(p.w || 0, 480)
+  const set = WIDTHS.filter((w) => w <= max * 1.05)
+  return (
+    <img
+      className={`${className || ''}${ready ? ' ready' : ''}`}
+      src={sized(p.src, 1200)}
+      srcSet={(set.length ? set : [480]).map((w) => `${sized(p.src, w)} ${w}w`).join(', ')}
+      sizes={sizes}
+      width={p.w}
+      height={p.h}
+      alt={p.alt}
+      loading={eager ? 'eager' : 'lazy'}
+      decoding="async"
+      style={
+        cover
+          ? {aspectRatio: '4 / 5', objectFit: 'cover', objectPosition: p.hotspot ? `${p.hotspot.x * 100}% ${p.hotspot.y * 100}%` : '50% 50%'}
+          : {aspectRatio: `${p.w} / ${p.h}`}
+      }
+      onLoad={() => setReady(true)}
+      ref={(el) => el?.complete && !ready && setReady(true)}
+    />
+  )
+}
+
+function Flower({size = 16}) {
+  return (
+    <svg className="flower" width={size} height={size} viewBox="0 0 17 17" aria-hidden="true">
+      <g fill="currentColor">
+        <circle cx="8.5" cy="3.5" r="3.5" />
+        <circle cx="13.5" cy="6.5" r="3.5" />
+        <circle cx="11.5" cy="12.5" r="3.5" />
+        <circle cx="5.5" cy="12.5" r="3.5" />
+        <circle cx="3.5" cy="6.5" r="3.5" />
+        <circle cx="8.5" cy="8.5" r="3.5" />
+      </g>
+      <circle cx="8.5" cy="8.5" r="2.5" fill="var(--paper)" />
+    </svg>
+  )
+}
+
+// "Dev", which flicks through the hand-lettered versions on hover.
+function Logo() {
+  const [frame, setFrame] = useState(-1)
+  const timer = useRef(null)
+  const run = (times) => {
+    clearInterval(timer.current)
+    let n = 0
+    timer.current = setInterval(() => {
+      n++
+      if (times && n > times) {
+        clearInterval(timer.current)
+        setFrame(-1)
+        return
+      }
+      setFrame((f) => (f + 1) % LOGO_FRAMES.length)
+    }, 130)
+  }
+  const stop = () => {
+    clearInterval(timer.current)
+    setFrame(-1)
+  }
+  useEffect(() => {
+    const t = setTimeout(() => run(LOGO_FRAMES.length * 2), 400)
+    return () => {
+      clearTimeout(t)
+      clearInterval(timer.current)
+    }
+  }, [])
+  const f = LOGO_FRAMES[frame]
+  return (
+    <span className="logo" aria-hidden="true" onMouseEnter={() => run(0)} onMouseLeave={stop}>
+      <span className="logo-t" style={{visibility: f ? 'hidden' : 'visible'}}>
+        Dev
+      </span>
+      {f && (
+        <svg className="logo-f" viewBox={f.viewBox} fill="none">
+          {f.paths.map((d, i) => (
+            <path key={i} d={d} fill="currentColor" />
+          ))}
+        </svg>
+      )}
+    </span>
+  )
+}
+
+function GridIcon({kind}) {
+  return kind === 'index' ? (
+    <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+      <rect x="0" y="2" width="14" height="2" fill="currentColor" />
+      <rect x="0" y="6" width="14" height="2" fill="currentColor" />
+      <rect x="0" y="10" width="14" height="2" fill="currentColor" />
+    </svg>
+  ) : (
+    <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+      <rect x="0" y="0" width="6" height="6" fill="currentColor" />
+      <rect x="8" y="0" width="6" height="6" fill="currentColor" />
+      <rect x="0" y="8" width="6" height="6" fill="currentColor" />
+      <rect x="8" y="8" width="6" height="6" fill="currentColor" />
+    </svg>
+  )
+}
+
+function Bar({title, mode, setMode, back}) {
+  return (
+    <div className="bar">
+      <h1>
+        {back && (
+          <button className="back" onClick={back} aria-label={`Back to ${title}`}>
+            ←{' '}
+          </button>
+        )}
+        {title}
+      </h1>
+      {setMode && (
+        <div className="views">
+          {['index', 'grid'].map((k) => (
+            <button
+              key={k}
+              className="icon"
+              aria-label={k === 'index' ? 'Index view' : 'Grid view'}
+              aria-pressed={mode === k}
+              onClick={() => setMode(k)}
+            >
+              <GridIcon kind={k} />
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+// The collage: rows of one or two photos.
+function Rows({rows, photos, onOpen}) {
+  const resolved = useMemo(() => resolveRows(rows), [rows])
+  let n = -1
+  return (
+    <div className="rows">
+      {resolved.map((row, ri) => (
+        <div className="row" key={ri}>
+          {row.items.map((it) => {
+            n++
+            const i = n
+            const p = photos[it.photo]
+            if (!p) return null
+            return (
+              <button key={it.photo + i} className="ph" style={it.style} onClick={() => onOpen(i)} aria-label={`Open ${p.alt}`}>
+                <Img p={p} eager={ri < 2} sizes={`(max-width: 700px) 100vw, ${Math.round(it.style['--wd'] * 88)}vw`} />
+              </button>
+            )
+          })}
+        </div>
+      ))}
+    </div>
+  )
+}
+const keysOf = (rows) => rows.flatMap((r) => r.items.map((it) => it.photo))
+
+function Cards({items, onPick}) {
+  return (
+    <div className="cards">
+      {items.map((x) => (
+        <button key={x.id} className="card item" style={{'--c': x.color}} onClick={() => onPick(x.slug)}>
+          <span className="ph">
+            <Img p={x.cover} cover sizes="(max-width: 700px) 50vw, 25vw" />
+          </span>
+          <span>{x.title || x.name}</span>
+        </button>
+      ))}
+    </div>
+  )
+}
+
+// A list down the left (A–Z for people), the chosen one's photos on the right.
+function IndexView({items, current, chosen, onPick, letters, rows, photos, onOpen, intro}) {
+  const groups = useMemo(() => {
+    if (!letters) return [{letter: '', items}]
+    const g = []
+    for (const x of items) {
+      const l = (x.name || x.title).trim()[0].toUpperCase()
+      const L = /[A-Z]/.test(l) ? l : '#'
+      if (!g.length || g[g.length - 1].letter !== L) g.push({letter: L, items: []})
+      g[g.length - 1].items.push(x)
+    }
+    return g
+  }, [items, letters])
+  return (
+    <div className={`split${chosen ? ' has-item' : ''}`}>
+      <ul className={`index${letters ? '' : ' plain'}`}>
+        {groups.map((g) => (
+          <li key={g.letter || 'all'}>
+            {letters && <span className="letter">{g.letter}</span>}
+            <ul>
+              {g.items.map((x) => (
+                <li key={x.id}>
+                  <button
+                    className="item"
+                    style={{'--c': x.color, color: current?.id === x.id ? x.color : undefined}}
+                    aria-current={current?.id === x.id ? 'true' : undefined}
+                    onClick={() => onPick(x.slug)}
+                  >
+                    {x.name || x.title}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </li>
+        ))}
+      </ul>
+      <section className="photos" key={current?.id}>
+        {intro && <p className="intro">{intro}</p>}
+        {rows && <Rows rows={rows} photos={photos} onOpen={onOpen} />}
+      </section>
+    </div>
+  )
 }
 
 function Bio({blocks}) {
-  if (!blocks?.length) return FALLBACK_BIO.map((p, i) => <p key={i}>{p}</p>)
+  if (!blocks?.length)
+    return (
+      <p>
+        Hi! I’m Dev, a film photographer based in Brooklyn.
+        <br />
+        <br />I run{' '}
+        <a className="inline" href="https://www.onehour.photo" target="_blank" rel="noopener">
+          ONE HOUR PHOTO
+        </a>
+        .
+      </p>
+    )
   return blocks
-    .filter((b) => b._type === 'block')
+    .filter((b) => b._type === 'block' && b.children?.some((c) => c.text?.trim()))
     .map((b) => (
       <p key={b._key}>
         {b.children?.map((c) => {
           const link = b.markDefs?.find((d) => c.marks?.includes(d._key) && d._type === 'link')
           return link ? (
-            <a key={c._key} href={link.href} target="_blank" rel="noopener">
+            <a key={c._key} className="inline" href={link.href} target="_blank" rel="noopener">
               {c.text}
             </a>
           ) : (
@@ -39,7 +281,109 @@ function Bio({blocks}) {
     ))
 }
 
-function Thumb({frame}) {
+function About({about}) {
+  const [i, setI] = useState(0)
+  const n = about.photos.length
+  useEffect(() => {
+    if (n < 2) return
+    const t = setInterval(() => setI((x) => (x + 1) % n), 3200)
+    return () => clearInterval(t)
+  }, [n])
+  // The address is filled in after the page loads, so it never sits in the page's HTML,
+  // where Cloudflare would replace it with "[email protected]" and spam bots could read it.
+  const [showEmail, setShowEmail] = useState(false)
+  useEffect(() => setShowEmail(true), [])
+  const email = about.email || FALLBACK_EMAIL
+  return (
+    <div className="about">
+      <div className="fade">
+        {about.photos.map((p, j) => (
+          <Img key={p.key} p={p} cover eager={j < 2} className={j === i ? 'on' : ''} sizes="(max-width: 700px) 100vw, 45vw" />
+        ))}
+      </div>
+      <div className="text">
+        <h1>About me</h1>
+        <Bio blocks={about.bio} />
+        <div className="contact">
+          {showEmail ? (
+            <a className="inline" href={`mailto:${email}`}>
+              {email}
+            </a>
+          ) : (
+            <span aria-hidden="true">&nbsp;</span>
+          )}
+          {about.links.map((l) => (
+            <a key={l.url} className="inline" href={l.url} target="_blank" rel="noopener">
+              {l.label}
+            </a>
+          ))}
+        </div>
+        <p>Thank you for stopping by.</p>
+      </div>
+    </div>
+  )
+}
+
+function Lightbox({keys, i, photos, people, step, close}) {
+  const p = photos[keys[i]]
+  const touch = useRef(null)
+  if (!p) return null
+  const names = p.people.map((id) => people.find((x) => x.id === id)?.name).filter(Boolean)
+  const next = photos[keys[(i + 1) % keys.length]]
+  return (
+    <div
+      className="lightbox"
+      role="dialog"
+      aria-label={p.alt}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) close()
+      }}
+      onTouchStart={(e) => (touch.current = {x: e.touches[0].clientX, y: e.touches[0].clientY})}
+      onTouchEnd={(e) => {
+        const s = touch.current
+        touch.current = null
+        if (!s) return
+        const t = e.changedTouches[0]
+        const dx = t.clientX - s.x
+        if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(t.clientY - s.y)) step(dx < 0 ? 1 : -1)
+      }}
+    >
+      <div className="lb-nav">
+        {keys.length > 1 && (
+          <>
+            <button className="under" onClick={() => step(-1)}>
+              Prev
+            </button>
+            <button className="under" onClick={() => step(1)}>
+              Next
+            </button>
+          </>
+        )}
+        <button className="under" onClick={close}>
+          Close
+        </button>
+      </div>
+      <button className="lb-img" onClick={() => step(1)} aria-label="Next photo">
+        <img key={p.key} src={sized(p.src, 2200)} alt={p.alt} />
+      </button>
+      {next && next !== p && <link rel="preload" as="image" href={sized(next.src, 2200)} />}
+      <p className="lb-cap">
+        {names.join(', ') || p.project || ''}
+        {p.caption && <span className="cap-src">{p.caption}</span>}
+      </p>
+    </div>
+  )
+}
+
+// ---------- ONE HOUR PHOTO side (unchanged from before) ----------
+function PinIcon() {
+  return (
+    <svg className="pin" viewBox="0 0 24 24" aria-label="Pinned" role="img">
+      <path d="M15.6 2.6a1 1 0 0 1 1.4 0l4.4 4.4a1 1 0 0 1 0 1.4l-1.2 1.2a1 1 0 0 1-1.1.2l-3.3 3.3.4 3.3a1 1 0 0 1-.3.8l-1.3 1.3a1 1 0 0 1-1.4 0l-3.2-3.2-5.3 5.3H3.3v-1.4l5.3-5.3-3.2-3.2a1 1 0 0 1 0-1.4l1.3-1.3a1 1 0 0 1 .8-.3l3.3.4 3.3-3.3a1 1 0 0 1 .2-1.1z" />
+    </svg>
+  )
+}
+function OhpThumb({frame}) {
   const [ready, setReady] = useState(false)
   return (
     <img
@@ -53,57 +397,13 @@ function Thumb({frame}) {
     />
   )
 }
-
-function Grid({projects, offset, onHover, onOpen}) {
-  const cells = []
-  projects.forEach((p, pi) => {
-    p.frames.forEach((f, j) =>
-      cells.push(
-        <div className="cell" key={`${p.key}-${j}`} style={{'--ratio': f.ratio || 0.8}}>
-          <button
-            className="tile"
-            aria-label={`${p.title}, image ${j + 1} of ${p.frames.length}`}
-            onMouseEnter={() => onHover(p.short)}
-            onFocus={() => onHover(p.short)}
-            onMouseLeave={() => onHover('')}
-            onClick={() => onOpen(pi, j)}
-          >
-            <Thumb frame={f} />
-          </button>
-        </div>,
-      ),
-    )
-  })
-  return <div className="grid">{cells}</div>
-}
-
-// Pushpin, like Instagram's pinned posts.
-function PinIcon() {
-  return (
-    <svg className="pin" viewBox="0 0 24 24" aria-label="Pinned" role="img">
-      <path d="M15.6 2.6a1 1 0 0 1 1.4 0l4.4 4.4a1 1 0 0 1 0 1.4l-1.2 1.2a1 1 0 0 1-1.1.2l-3.3 3.3.4 3.3a1 1 0 0 1-.3.8l-1.3 1.3a1 1 0 0 1-1.4 0l-3.2-3.2-5.3 5.3H3.3v-1.4l5.3-5.3-3.2-3.2a1 1 0 0 1 0-1.4l1.3-1.3a1 1 0 0 1 .8-.3l3.3.4 3.3-3.3a1 1 0 0 1 .2-1.1z" />
-    </svg>
-  )
-}
-
-// ONE HOUR PHOTO: one large portrait per feature. Hover shows the feature title; click opens it on Substack.
-function Covers({projects, onHover}) {
+function Covers({projects}) {
   return (
     <div className="covers">
       {projects.map((p) => (
-        <a
-          key={p.key}
-          className="cover"
-          href={p.link}
-          target="_blank"
-          rel="noopener"
-          onMouseEnter={() => onHover(p.title)}
-          onFocus={() => onHover(p.title)}
-          onMouseLeave={() => onHover('')}
-          onBlur={() => onHover('')}
-        >
+        <a key={p.key} className="cover" href={p.link} target="_blank" rel="noopener">
           <span className="tile">
-            <Thumb frame={p.frames[0]} />
+            <OhpThumb frame={p.frames[0]} />
             {p.pinned && <PinIcon />}
           </span>
           <span className="cover-label">
@@ -116,134 +416,83 @@ function Covers({projects, onHover}) {
   )
 }
 
-export default function Site({site, ohp, initialFilter = null}) {
-  const [panel, setPanel] = useState('selects')
-  const [hover, setHover] = useState('')
-  const [view, setView] = useState(null) // {list: 'selects'|'ohp', p, i}
-  // Pink mode, remembered per visitor.
-  const [pink, setPink] = useState(false)
-  useEffect(() => {
-    try {
-      if (localStorage.getItem('mode') === 'pink') setPink(true)
-    } catch {}
-  }, [])
-  useEffect(() => {
-    document.documentElement.dataset.mode = pink ? 'pink' : ''
-    try {
-      localStorage.setItem('mode', pink ? 'pink' : 'plain')
-    } catch {}
-  }, [pink])
-  const [copied, setCopied] = useState('')
+// ---------- the site ----------
+export default function Site({site, ohp, initial = null}) {
+  const {photos, people, collections} = site
+  const [route, setRoute] = useState(() => initial || {panel: 'dev', section: 'home', item: null})
+  const [modes, setModes] = useState({people: 'index', collections: 'grid'})
+  const [box, setBox] = useState(null) // {keys, i}
+  const [sweep, setSweep] = useState(0)
+  const scroller = useRef(null)
   const pill = useRef(null)
   const [knob, setKnob] = useState({x: 0, w: 0})
-  // The tag that's switched on (as a list of at most one); none means everything.
-  const [filters, setFilters] = useState(initialFilter ? [initialFilter] : [])
-  // A shuffled project order (list of project keys), or null for the Studio's order.
-  const [order, setOrder] = useState(null)
-  const [shuffles, setShuffles] = useState(0)
-  // Filters scroll away going down and slide back in when you scroll up.
-  const [filtersShown, setFiltersShown] = useState(true)
-  const lastY = useRef(0)
-  const onSelectsScroll = (e) => {
-    const y = e.currentTarget.scrollTop
-    if (y < 60) setFiltersShown(true)
-    else if (y < lastY.current - 6) setFiltersShown(true)
-    else if (y > lastY.current + 6) setFiltersShown(false)
-    lastY.current = y
-  }
-  // Filtering keeps the photos carrying any switched-on tag (projects with none drop out).
-  const ordered = order
-    ? [...site.projects].sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key))
-    : site.projects
-  const selects = filters.length
-    ? ordered
-        .map((p) => ({...p, frames: p.frames.filter((f) => f.tags.some((t) => filters.includes(t)))}))
-        .filter((p) => p.frames.length)
-    : ordered
-  const toggleFilter = (id) => {
-    setView(null)
-    // One tag at a time; clicking the active tag again turns it off.
-    const next = id === 'all' || filters.includes(id) ? [] : [id]
-    setFilters(next)
-    // Keep the address shareable: dev.pictures/bridal shows Bridal, dev.pictures shows everything.
-    const slug = site.categories.find((c) => c.id === next[0])?.slug
-    history.replaceState(null, '', (slug ? `/${slug}` : '/') + location.hash)
-  }
-  const shuffleButton = (className) => (
-    <button className={className} onClick={shuffle} aria-label="Shuffle the projects" title="Shuffle">
-      <svg key={shuffles} viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d="M2.5 7H6c2.6 0 3.9 2.2 5 5s2.4 5 5 5h4.5" />
-        <path d="M2.5 17H6c1.5 0 2.5-.8 3.4-2.1" />
-        <path d="M13.6 9.1C14.5 7.8 15.5 7 17 7h3.5" />
-        <path d="M18 4l3 3-3 3" />
-        <path d="M18 14l3 3-3 3" />
-      </svg>
-    </button>
-  )
-  const shuffle = () => {
-    setView(null)
-    const keys = site.projects.map((p) => p.key)
-    for (let i = keys.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1))
-      ;[keys[i], keys[j]] = [keys[j], keys[i]]
-    }
-    setOrder(keys)
-    setShuffles((n) => n + 1)
-  }
-  const lists = {selects, ohp}
 
-  const go = useCallback((name, push) => {
-    name = ALIASES[name] || name
-    if (!ORDER.includes(name)) name = 'selects'
-    setView(null)
-    setHover('')
-    setPanel(name)
-    if (push && location.hash !== '#' + name) history.replaceState(null, '', '#' + name)
+  const routeRef = useRef(route)
+  const go = useCallback((next, push = true) => {
+    const cur = routeRef.current
+    const r = {panel: 'dev', section: 'home', item: null, ...next}
+    setBox(null)
+    if (r.panel === 'dev' && cur.panel === 'dev' && (cur.section !== r.section || cur.item !== r.item)) {
+      setSweep((n) => n + 1)
+      scroller.current?.scrollTo({top: 0})
+    }
+    if (push) {
+      const url = '/' + toHash(r)
+      if (url !== location.pathname + location.hash) history.pushState(null, '', url)
+    }
+    routeRef.current = r
+    setRoute(r)
   }, [])
 
+  // Follow the address (first load, back and forward).
   useEffect(() => {
-    go(location.hash.slice(1) || 'selects')
-    const onHash = () => go(location.hash.slice(1))
-    addEventListener('hashchange', onHash)
-    return () => removeEventListener('hashchange', onHash)
+    if (location.hash) go(parseRoute(location.hash), false)
+    const on = () => go(parseRoute(location.hash), false)
+    addEventListener('popstate', on)
+    addEventListener('hashchange', on)
+    return () => {
+      removeEventListener('popstate', on)
+      removeEventListener('hashchange', on)
+    }
   }, [go])
 
-  // Position the sliding knob under the active tab.
+  // The pill's knob sits under the active side.
   useEffect(() => {
     const place = () => {
-      const b = pill.current?.querySelector(`[data-go="${panel}"]`)
+      const b = pill.current?.querySelector(`[data-go="${route.panel}"]`)
       if (b) setKnob({x: b.offsetLeft, w: b.offsetWidth})
     }
     place()
     document.fonts?.ready.then(place)
     addEventListener('resize', place)
     return () => removeEventListener('resize', place)
-  }, [panel])
+  }, [route.panel])
 
-  const step = useCallback(
-    (d) =>
-      setView((v) => {
-        if (!v) return v
-        const list = lists[v.list]
-        const n = list[v.p].frames.length
-        let {p, i} = v
-        i += d
-        if (i >= n) {
-          p = (p + 1) % list.length
-          i = 0
-        } else if (i < 0) {
-          p = (p - 1 + list.length) % list.length
-          i = list[p].frames.length - 1
-        }
-        return {...v, p, i}
-      }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [selects, ohp],
+  // Home collage: the rows from Site settings, or the newest photos laid out automatically.
+  const homeRows = useMemo(() => (site.home.length ? site.home : autoRows(site.order.slice(0, 24), 'home')), [site])
+
+  const person = route.section === 'people' ? people.find((x) => x.slug === route.item) || null : null
+  const collection = route.section === 'collections' ? collections.find((x) => x.slug === route.item) || null : null
+  const mode = route.item ? 'index' : modes[route.section]
+  const setMode = (m) => {
+    setModes((s) => ({...s, [route.section]: m}))
+    if (route.item && m === 'grid') go({section: route.section})
+    setSweep((n) => n + 1)
+  }
+  // In the index view with nobody picked yet, show the first one (on wide screens).
+  const shownPerson = person || (route.section === 'people' && mode === 'index' ? people[0] : null)
+  const shownCollection = collection || (route.section === 'collections' && mode === 'index' ? collections[0] : null)
+  const personRows = useMemo(() => (shownPerson ? autoRows(shownPerson.photos, shownPerson.id) : null), [shownPerson])
+  const collectionRows = useMemo(
+    () => (shownCollection ? autoRows(shownCollection.photos, shownCollection.id) : null),
+    [shownCollection],
   )
 
+  const open = (rows) => (i) => setBox({keys: keysOf(rows), i})
+  const step = useCallback((d) => setBox((b) => (b ? {...b, i: (b.i + d + b.keys.length) % b.keys.length} : b)), [])
   useEffect(() => {
     const onKey = (e) => {
-      if (e.key === 'Escape') setView(null)
+      if (e.key === 'Escape') setBox(null)
       else if (e.key === 'ArrowRight') step(1)
       else if (e.key === 'ArrowLeft') step(-1)
     }
@@ -251,17 +500,13 @@ export default function Site({site, ohp, initialFilter = null}) {
     return () => removeEventListener('keydown', onKey)
   }, [step])
 
-  const open = (list) => (p, i) => {
-    setHover('')
-    setView({list, p, i})
-  }
-
-  // Swipe between panels on touch screens: the strip follows the finger, then snaps.
+  // Swipe between the two sides on touch screens: the strip follows the finger, then snaps.
   const strip = useRef(null)
   const drag = useRef(null)
-  const offset = (i, px = 0) => `translateX(calc(${-i * 33.3334}% + ${px}px))`
+  const offset = (i, px = 0) => `translateX(calc(${-i * 50}% + ${px}px))`
+  const pi = PANELS.indexOf(route.panel)
   const onTouchStart = (e) => {
-    if (view || e.touches.length !== 1) return
+    if (box || e.touches.length !== 1) return
     const t = e.touches[0]
     drag.current = {x: t.clientX, y: t.clientY, t: Date.now(), dx: 0, axis: null}
   }
@@ -273,142 +518,127 @@ export default function Site({site, ohp, initialFilter = null}) {
     const dy = t.clientY - d.y
     if (!d.axis && (Math.abs(dx) > 8 || Math.abs(dy) > 8)) d.axis = Math.abs(dx) > Math.abs(dy) * 1.2 ? 'x' : 'y'
     if (d.axis !== 'x') return
-    const i = ORDER.indexOf(panel)
-    const atEdge = (i === 0 && dx > 0) || (i === ORDER.length - 1 && dx < 0)
+    const atEdge = (pi === 0 && dx > 0) || (pi === PANELS.length - 1 && dx < 0)
     d.dx = atEdge ? dx * 0.3 : dx
     strip.current.style.transition = 'none'
-    strip.current.style.transform = offset(i, d.dx)
+    strip.current.style.transform = offset(pi, d.dx)
   }
   const onTouchEnd = () => {
     const d = drag.current
     drag.current = null
     if (!d || d.axis !== 'x') return
-    const i = ORDER.indexOf(panel)
     const speed = Math.abs(d.dx) / Math.max(1, Date.now() - d.t)
     const far = Math.abs(d.dx) > window.innerWidth * 0.18 || (Math.abs(d.dx) > 30 && speed > 0.4)
-    let j = i
-    if (far) j = Math.min(ORDER.length - 1, Math.max(0, i + (d.dx < 0 ? 1 : -1)))
+    let j = pi
+    if (far) j = Math.min(PANELS.length - 1, Math.max(0, pi + (d.dx < 0 ? 1 : -1)))
     strip.current.style.transition = ''
     strip.current.style.transform = offset(j)
-    if (j !== i) go(ORDER[j], true)
+    if (j !== pi) go(j === 1 ? {panel: 'ohp'} : {panel: 'dev', section: lastDev.current.section, item: lastDev.current.item})
   }
+  // Remember where you were on Ryan's side, so sliding back returns there.
+  const lastDev = useRef(route)
+  if (route.panel === 'dev') lastDev.current = route
 
-  const current = view ? lists[view.list][view.p] : null
-  const next = current ? current.frames[(view.i + 1) % current.frames.length] : null
-  const email = site.email || FALLBACK_EMAIL
-  const links = site.links || []
-  // The address is filled in after the page loads, so it never sits in the page's HTML,
-  // where Cloudflare would replace it with "[email protected]" and spam bots could read it.
-  const [showEmail, setShowEmail] = useState(false)
-  useEffect(() => setShowEmail(true), [])
+  const nav = (s) => go({section: s})
 
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(email)
-      setCopied('Copied')
-    } catch {
-      setCopied('Copy failed')
-    }
-    setTimeout(() => setCopied(''), 1600)
+  let view = null
+  if (route.section === 'home') {
+    view = <Rows rows={homeRows} photos={photos} onOpen={open(homeRows)} />
+  } else if (route.section === 'people') {
+    view = (
+      <>
+        <Bar title="People" mode={mode} setMode={setMode} back={person ? () => go({section: 'people'}) : null} />
+        {mode === 'grid' ? (
+          <Cards items={people.map((x) => ({...x, cover: photos[x.photos[0]]}))} onPick={(slug) => go({section: 'people', item: slug})} />
+        ) : (
+          <IndexView
+            items={people}
+            current={shownPerson}
+            chosen={!!person}
+            letters
+            onPick={(slug) => go({section: 'people', item: slug})}
+            rows={personRows}
+            photos={photos}
+            onOpen={personRows ? open(personRows) : null}
+          />
+        )}
+      </>
+    )
+  } else if (route.section === 'collections') {
+    view = (
+      <>
+        <Bar title="Collections" mode={mode} setMode={setMode} back={collection ? () => go({section: 'collections'}) : null} />
+        {mode === 'grid' ? (
+          <Cards items={collections} onPick={(slug) => go({section: 'collections', item: slug})} />
+        ) : (
+          <IndexView
+            items={collections}
+            current={shownCollection}
+            chosen={!!collection}
+            onPick={(slug) => go({section: 'collections', item: slug})}
+            rows={collectionRows}
+            photos={photos}
+            onOpen={collectionRows ? open(collectionRows) : null}
+            intro={shownCollection?.intro}
+          />
+        )}
+      </>
+    )
+  } else if (route.section === 'about') {
+    view = <About about={site.about} />
   }
 
   return (
     <div className="site">
-      {/* On phones the shuffle button floats in the bottom right while you're on Selects */}
-      {panel === 'selects' && !view && site.projects.length > 1 && shuffleButton('shuffle-bubble')}
-      <button
-        className="mode-dot"
-        aria-label={pink ? 'Switch to the regular colors' : 'Switch to pink mode'}
-        aria-pressed={pink}
-        title={pink ? 'Back to white' : 'Pink mode'}
-        onClick={() => setPink((v) => !v)}
-      />
-      <header className={`top${panel === 'ohp' ? ' on-ohp' : ''}`}>
-        <nav className="pill" aria-label="Sections" ref={pill}>
+      <header className={`top on-${route.panel}`}>
+        <nav className="pill" aria-label="Sides" ref={pill}>
           <span className="knob" style={{width: knob.w, transform: `translateX(${knob.x}px)`}} />
-          {ORDER.map((k) => (
-            <button key={k} data-go={k} aria-current={panel === k ? 'page' : undefined} onClick={() => go(k, true)}>
-              {LABELS[k]}
+          {PANELS.map((k) => (
+            <button
+              key={k}
+              data-go={k}
+              aria-current={route.panel === k ? 'page' : undefined}
+              onClick={() => go(k === 'ohp' ? {panel: 'ohp'} : {...lastDev.current, panel: 'dev'})}
+            >
+              {PANEL_LABELS[k]}
             </button>
           ))}
         </nav>
-        <div className="caption" aria-live="polite">
-          <span>{current || panel === 'ohp' ? '' : hover}</span>
-        </div>
       </header>
 
       <main
         className="strip"
         ref={strip}
-        style={{transform: offset(ORDER.indexOf(panel))}}
+        style={{transform: offset(pi)}}
         onTouchStart={onTouchStart}
         onTouchMove={onTouchMove}
         onTouchEnd={onTouchEnd}
         onTouchCancel={onTouchEnd}
       >
-        <section className="panel" aria-label="About">
-          <div className="about">
-            <div className="stack">
-              {site.portrait && (
-                <img
-                  className="portrait"
-                  src={site.portrait.src}
-                  alt={site.portrait.alt}
-                  width={site.portrait.w}
-                  height={site.portrait.h}
-                />
-              )}
-              <Bio blocks={site.bio} />
-              {email && (
-                <div className="contact">
-                  <p className="m">Contact</p>
-                  <div className="copyrow">
-                    {showEmail ? <a href={`mailto:${email}`}>{email}</a> : <span aria-hidden="true">&nbsp;</span>}
-                    <button onClick={copy}>{copied || 'Copy'}</button>
-                  </div>
-                </div>
-              )}
-              {links.length > 0 && (
-                <p>
-                  {links.map((l, i) => (
-                    <span key={l.url}>
-                      {i > 0 && <br />}
-                      <a href={l.url} target="_blank" rel="noopener">
-                        {l.label}
-                      </a>
-                    </span>
-                  ))}
-                </p>
-              )}
-            </div>
-            <p className="m">© {new Date().getFullYear()} Dev Bowman. All rights reserved.</p>
-          </div>
-        </section>
-
-        <section className={`panel${view?.list === 'selects' ? ' locked' : ''}`} aria-label="Selects" onScroll={onSelectsScroll}>
-          <div className="wrap">
-            {site.categories.length > 0 && (
-              <nav className={`filters${filtersShown ? '' : ' tucked'}`} aria-label="Filter by tag">
-                <div className="tags">
-                  {[{id: 'all', title: 'All'}, ...site.categories].map((c) => (
-                    <button
-                      key={c.id}
-                      aria-pressed={c.id === 'all' ? filters.length === 0 : filters.includes(c.id)}
-                      onClick={() => toggleFilter(c.id)}
-                    >
-                      {c.title}
-                    </button>
-                  ))}
-                </div>
-                {shuffleButton("shuffle")}
+        <section className={`panel dev-panel${box ? ' locked' : ''}`} aria-label="Dev Bowman" ref={scroller}>
+          <div className="shell">
+            <aside className="side">
+              <button className="nav-link home-link" onClick={() => go({section: 'home'})} aria-label="Dev Bowman, home">
+                <Logo />
+                {route.section === 'home' && <Flower />}
+              </button>
+              <nav className="nav" aria-label="Main">
+                {SECTIONS.map((s) => (
+                  <button
+                    key={s}
+                    className="nav-link"
+                    aria-current={route.section === s ? 'page' : undefined}
+                    onClick={() => nav(s)}
+                  >
+                    <span>{LABELS[s]}</span>
+                    {route.section === s && <Flower />}
+                  </button>
+                ))}
               </nav>
-            )}
-            {site.projects.length ? (
-              <Grid key={`${filters.join()}|${shuffles}`} projects={selects} offset={filters.length || order ? 0 : 3} onHover={setHover} onOpen={open('selects')} />
-            ) : (
-              <p className="empty">No projects yet. Add one at dev.pictures/studio.</p>
-            )}
+            </aside>
+            <div className={`view view-${route.section}`}>{view}</div>
           </div>
+          {sweep > 0 && <div className="sweep" key={sweep} aria-hidden="true" />}
         </section>
 
         <section className="panel ohp-panel" aria-label="ONE HOUR PHOTO">
@@ -418,7 +648,7 @@ export default function Site({site, ohp, initialFilter = null}) {
                 <a className="ohp-intro" href="https://www.onehour.photo" target="_blank" rel="noopener">
                   <span>{site.ohpIntro || 'My weekly Substack featuring portraits and interviews, all shot on film.'} ↗</span>
                 </a>
-                <Covers projects={ohp} onHover={setHover} />
+                <Covers projects={ohp} />
               </>
             ) : (
               <p className="empty">
@@ -428,89 +658,8 @@ export default function Site({site, ohp, initialFilter = null}) {
           </div>
         </section>
       </main>
-      {current && <Viewer current={current} view={view} next={next} step={step} close={() => setView(null)} />}
-    </div>
-  )
-}
 
-function Viewer({current, view, next, step, close}) {
-  const f = current.frames[view.i]
-  const [side, setSide] = useState('next')
-  const touch = useRef(null)
-  const img = useRef(null)
-  // Above or below the photo closes; otherwise the left half goes back, the right half goes forward.
-  // Above or below the photo closes. On the photo: left side goes back, right side goes forward,
-  // and when the project has a link, the middle third of the photo opens it.
-  const sideOf = (x, y) => {
-    const r = img.current?.getBoundingClientRect()
-    if (r && (y < r.top || y > r.bottom)) return 'close'
-    if (current.link && r && x > r.left + r.width / 3 && x < r.right - r.width / 3) return 'link'
-    return x < window.innerWidth / 2 ? 'prev' : 'next'
-  }
-  const onClick = (e) => {
-    const side = sideOf(e.clientX, e.clientY)
-    if (side === 'close') close()
-    else if (side === 'link') window.open(current.link, '_blank', 'noopener')
-    else step(side === 'prev' ? -1 : 1)
-  }
-  const onTouchStart = (e) => {
-    const t = e.touches[0]
-    touch.current = {x: t.clientX, y: t.clientY}
-  }
-  const onTouchEnd = (e) => {
-    const s = touch.current
-    touch.current = null
-    if (!s) return
-    const t = e.changedTouches[0]
-    const dx = t.clientX - s.x
-    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(t.clientY - s.y)) {
-      e.preventDefault() // a swipe, not a tap
-      step(dx < 0 ? 1 : -1)
-    }
-  }
-  return (
-    <div
-      className={`viewer go-${side}`}
-      onClick={onClick}
-      onMouseMove={(e) => setSide(sideOf(e.clientX, e.clientY))}
-      onTouchStart={onTouchStart}
-      onTouchEnd={onTouchEnd}
-      role="dialog"
-      aria-label={`${current.title}, image ${view.i + 1} of ${current.frames.length}`}
-    >
-      <div className="frame big">
-        <img ref={img} src={f.full} alt={f.alt} />
-      </div>
-      {next && next !== f && <link rel="preload" as="image" href={next.full} />}
-      <div className="viewer-meta">
-        <div className="viewer-line">
-          <span className="viewer-title">{current.short}</span>
-          <span className="viewer-count">
-            {view.i + 1}/{current.frames.length}
-          </span>
-          <button
-            className="viewer-close"
-            onClick={(e) => {
-              e.stopPropagation()
-              close()
-            }}
-          >
-            Close
-          </button>
-        </div>
-        {current.info && <p className="info">{current.info}</p>}
-      </div>
-      <button className="sr-only" onClick={(e) => (e.stopPropagation(), step(-1))}>
-        Previous image
-      </button>
-      <button className="sr-only" onClick={(e) => (e.stopPropagation(), step(1))}>
-        Next image
-      </button>
-      {current.link && (
-        <a className="sr-only" href={current.link} target="_blank" rel="noopener" onClick={(e) => e.stopPropagation()}>
-          Open project link
-        </a>
-      )}
+      {box && <Lightbox keys={box.keys} i={box.i} photos={photos} people={people} step={step} close={() => setBox(null)} />}
     </div>
   )
 }
