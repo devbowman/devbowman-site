@@ -94,36 +94,30 @@ function Sparkles() {
   useEffect(() => {
     if (!matchMedia('(hover: hover) and (pointer: fine)').matches) return
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    let last = null
-    const spawn = (x, y) => {
+    // Matched to Ryan's: one sparkle per pointer move, starting right at the pointer, drifting up to
+    // ~50px in any direction while it shrinks and fades over 2.5–5s, quick at first then slowing (ease-out).
+    const onMove = (e) => {
       const el = document.createElement('span')
-      const size = 12 + Math.random() * 10
+      const size = 16 + Math.random() * 5
       el.className = 'spark'
       el.style.width = el.style.height = `${size}px`
       el.style.margin = `${-size / 2}px 0 0 ${-size / 2}px`
       layer.current?.appendChild(el)
-      // Each one starts a little off the pointer and drifts down and out, so they gather like a swarm.
-      const sx = x + (Math.random() - 0.5) * 18
-      const sy = y + (Math.random() - 0.5) * 18
-      const dx = (Math.random() - 0.5) * 60
-      const dy = 8 + Math.random() * 36
+      const angle = Math.random() * Math.PI * 2
+      const dist = Math.random() * 50
+      const x = e.clientX
+      const y = e.clientY
       const a = el.animate(
         [
-          {transform: `translate(${sx}px, ${sy}px) scale(1)`, opacity: 1},
-          {transform: `translate(${sx + dx}px, ${sy + dy}px) scale(0)`, opacity: 0},
+          {transform: `translate(${x}px, ${y}px) scale(1)`, opacity: 1},
+          {transform: `translate(${x + Math.cos(angle) * dist}px, ${y + Math.sin(angle) * dist}px) scale(0)`, opacity: 0},
         ],
-        {duration: 1200 + Math.random() * 2400, easing: 'linear'},
+        {duration: 2500 + Math.random() * 2400, easing: 'cubic-bezier(0.25, 0.46, 0.45, 0.94)'},
       )
       a.onfinish = () => el.remove()
-    }
-    const onMove = (e) => {
-      if (last && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 6) return
-      last = {x: e.clientX, y: e.clientY}
-      const n = 2 + Math.floor(Math.random() * 2)
-      for (let i = 0; i < n; i++) spawn(e.clientX, e.clientY)
       // Keep the swarm from piling up on long, fast moves.
       const kids = layer.current?.children
-      while (kids && kids.length > 90) kids[0].remove()
+      while (kids && kids.length > 160) kids[0].remove()
     }
     addEventListener('pointermove', onMove, {passive: true})
     return () => removeEventListener('pointermove', onMove)
