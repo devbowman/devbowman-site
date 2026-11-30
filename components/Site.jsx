@@ -8,19 +8,20 @@ import {createSweep} from './sweep'
 // Two sides, switched by the pill at the top: Ryan's site, and ONE HOUR PHOTO.
 const PANELS = ['dev', 'ohp']
 const PANEL_LABELS = {dev: 'Dev Bowman', ohp: 'ONE HOUR PHOTO'}
-const SECTIONS = ['people', 'collections', 'about']
-const LABELS = {people: 'People', collections: 'Collections', about: 'About'}
+const SECTIONS = ['about', 'selects', 'people']
+const LABELS = {about: 'About', selects: 'Selects', people: 'People index'}
 
 const FALLBACK_EMAIL = 'dev@dev.pictures'
 const WIDTHS = [480, 800, 1200, 1600, 2200]
 
 // ---------- addresses ----------
-// dev.pictures/#people/catherine-cohen, #collections/parties, #about, #ohp. Old links still land somewhere sensible.
+// dev.pictures/#people/catherine-cohen, #selects/parties, #about, #ohp. Old links still land somewhere sensible.
 export function parseRoute(hash = '') {
   const [a = '', b = ''] = decodeURIComponent(hash.replace(/^#\/?/, '')).split('/')
   if (a === 'ohp') return {panel: 'ohp', section: 'home', item: null}
+  if (a === 'collections') return {panel: 'dev', section: 'selects', item: b || null} // older links
   if (SECTIONS.includes(a)) return {panel: 'dev', section: a, item: b || null}
-  return {panel: 'dev', section: 'home', item: null} // '', selects, index, anything else
+  return {panel: 'dev', section: 'home', item: null} // '', index, anything else
 }
 function toHash(r) {
   if (r.panel === 'ohp') return '#ohp'
@@ -473,7 +474,7 @@ function Covers({projects}) {
 export default function Site({site, ohp, initial = null}) {
   const {photos, people, collections} = site
   const [route, setRoute] = useState(() => initial || {panel: 'dev', section: 'home', item: null})
-  const [modes, setModes] = useState({people: 'index', collections: 'grid'})
+  const [modes, setModes] = useState({people: 'index', selects: 'grid'})
   const [box, setBox] = useState(null) // {keys, i}
   const scroller = useRef(null)
   const pill = useRef(null)
@@ -514,7 +515,9 @@ export default function Site({site, ohp, initial = null}) {
     const r = {panel: 'dev', section: 'home', item: null, ...next}
     setBox(null)
     if (r.panel === 'dev' && cur.panel === 'dev' && (cur.section !== r.section || cur.item !== r.item)) {
-      wipe()
+      // Ryan's sweep only plays when you move between sections (Home, About, Selects, People index),
+      // not when you click between names or Selects inside one.
+      if (cur.section !== r.section) wipe()
       scroller.current?.scrollTo({top: 0})
     }
     if (push) {
@@ -553,17 +556,16 @@ export default function Site({site, ohp, initial = null}) {
   const homeRows = useMemo(() => (site.home.length ? site.home : autoRows(site.order.slice(0, 24), 'home')), [site])
 
   const person = route.section === 'people' ? people.find((x) => x.slug === route.item) || null : null
-  const collection = route.section === 'collections' ? collections.find((x) => x.slug === route.item) || null : null
+  const collection = route.section === 'selects' ? collections.find((x) => x.slug === route.item) || null : null
   const mode = route.item ? 'index' : modes[route.section]
   const setMode = (m) => {
     setModes((s) => ({...s, [route.section]: m}))
     if (m === mode) return
     if (route.item && m === 'grid') go({section: route.section})
-    else wipe()
   }
   // In the index view with nobody picked yet, show the first one (on wide screens).
   const shownPerson = person || (route.section === 'people' && mode === 'index' ? people[0] : null)
-  const shownCollection = collection || (route.section === 'collections' && mode === 'index' ? collections[0] : null)
+  const shownCollection = collection || (route.section === 'selects' && mode === 'index' ? collections[0] : null)
   const personRows = useMemo(() => (shownPerson ? autoRows(shownPerson.photos, shownPerson.id) : null), [shownPerson])
   const collectionRows = useMemo(
     () => (shownCollection ? autoRows(shownCollection.photos, shownCollection.id) : null),
@@ -629,7 +631,7 @@ export default function Site({site, ohp, initial = null}) {
   } else if (route.section === 'people') {
     view = (
       <>
-        <Bar title="People" mode={mode} setMode={setMode} back={person ? () => go({section: 'people'}) : null} />
+        <Bar title="People index" mode={mode} setMode={setMode} back={person ? () => go({section: 'people'}) : null} />
         {mode === 'grid' ? (
           <Cards items={people.map((x) => ({...x, cover: photos[x.photos[0]]}))} onPick={(slug) => go({section: 'people', item: slug})} />
         ) : (
@@ -646,18 +648,18 @@ export default function Site({site, ohp, initial = null}) {
         )}
       </>
     )
-  } else if (route.section === 'collections') {
+  } else if (route.section === 'selects') {
     view = (
       <>
-        <Bar title="Collections" mode={mode} setMode={setMode} back={collection ? () => go({section: 'collections'}) : null} />
+        <Bar title="Selects" mode={mode} setMode={setMode} back={collection ? () => go({section: 'selects'}) : null} />
         {mode === 'grid' ? (
-          <Cards items={collections} onPick={(slug) => go({section: 'collections', item: slug})} />
+          <Cards items={collections} onPick={(slug) => go({section: 'selects', item: slug})} />
         ) : (
           <IndexView
             items={collections}
             current={shownCollection}
             chosen={!!collection}
-            onPick={(slug) => go({section: 'collections', item: slug})}
+            onPick={(slug) => go({section: 'selects', item: slug})}
             rows={collectionRows}
             photos={photos}
             onOpen={collectionRows ? open(collectionRows) : null}

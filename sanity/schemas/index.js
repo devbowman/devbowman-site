@@ -5,10 +5,11 @@ import {FeatureInput} from '../components/FeatureInput'
 import {PhotoInput} from '../components/PhotoInput'
 import {ImagesWithBulkTags} from '../components/ImagesWithBulkTags'
 import {TaggedPhotos} from '../components/TaggedPhotos'
+import {LibraryImageInput} from '../components/LibraryImageInput'
 
 export const project = defineType({
   name: 'project',
-  title: 'Project',
+  title: 'Shoot',
   type: 'document',
   orderings: [orderRankOrdering],
   fields: [
@@ -17,7 +18,7 @@ export const project = defineType({
       name: 'title',
       title: 'Title',
       type: 'string',
-      description: 'For finding it in the Studio, e.g. "Kara Young for Interview". Who is in each photo and which Collections it belongs to are set on the photos themselves.',
+      description: 'One shoot (or one batch of uploads), e.g. "Kara Young for Interview". Only you see this. Who is in each photo and which Selects it shows up in are set on the photos themselves.',
       validation: (r) => r.required(),
     }),
     defineField({
@@ -36,15 +37,15 @@ export const project = defineType({
             defineField({
               name: 'tags',
               type: 'array',
-              title: 'Collections',
-              description: 'Which Collections this photo shows up in.',
+              title: 'Selects',
+              description: 'Which Selects this photo shows up in.',
               of: [defineArrayMember({type: 'reference', to: [{type: 'category'}]})],
             }),
             defineField({
               name: 'people',
               title: 'People',
               type: 'array',
-              description: 'Who is in the photo. Everyone tagged here gets a name in the People list.',
+              description: 'Who is in the photo. Everyone tagged here gets a name in the People index.',
               of: [defineArrayMember({type: 'reference', to: [{type: 'person'}]})],
             }),
             defineField({
@@ -91,6 +92,7 @@ export const siteSettings = defineType({
       type: 'image',
       description: 'Used on About when there are no About photos.',
       options: {hotspot: true},
+      components: {input: LibraryImageInput},
       fields: [defineField({name: 'alt', title: 'Description (for screen readers)', type: 'string'})],
     }),
     defineField({
@@ -106,7 +108,7 @@ export const siteSettings = defineType({
       type: 'array',
       description: 'Shown on About, fading from one to the next. Leave empty to use the Portrait.',
       options: {layout: 'grid'},
-      of: [defineArrayMember({type: 'image', options: {hotspot: true}})],
+      of: [defineArrayMember({type: 'image', options: {hotspot: true}, components: {input: LibraryImageInput}})],
     }),
     defineField({
       name: 'home',
@@ -253,7 +255,7 @@ export const ohpCover = defineType({
 
 export const category = defineType({
   name: 'category',
-  title: 'Collection',
+  title: 'Select',
   type: 'document',
   orderings: [orderRankOrdering],
   fields: [
@@ -271,7 +273,8 @@ export const category = defineType({
       title: 'Cover',
       type: 'image',
       options: {hotspot: true},
-      description: 'Optional. The photo on the Collections page. Leave empty to use the first photo.',
+      components: {input: LibraryImageInput},
+      description: 'Optional. The photo on the Selects page. Leave empty to use the first photo.',
     }),
     defineField({
       name: 'color',
@@ -307,7 +310,7 @@ export const person = defineType({
     }),
     defineField({
       name: 'hidden',
-      title: 'Leave out of the People list',
+      title: 'Leave out of the People index',
       type: 'boolean',
       initialValue: false,
     }),
@@ -336,7 +339,8 @@ export const homeItem = defineType({
       title: 'Photo',
       type: 'image',
       options: {hotspot: true},
-      description: 'Pick one you already uploaded (Select → Browse) or drop in a new one.',
+      components: {input: LibraryImageInput},
+      description: 'Choose from your shoots (search by name), or drop in a new photo.',
       validation: (r) => r.required(),
     }),
     defineField({name: 'size', title: 'Size', type: 'string', options: {list: SIZES}, initialValue: 'M'}),

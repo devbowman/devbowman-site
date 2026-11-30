@@ -3,15 +3,17 @@ import {Badge, Box, Button, Card, Checkbox, Flex, Heading, Stack, Text} from '@s
 import {useClient} from 'sanity'
 
 // A Studio page listing every unpublished change, so many can go live at once.
+// A shoot whose draft has no photos left (e.g. merged into another) is deleted instead of published.
 const QUERY = `*[_id in path("drafts.**") && _type in ["project", "person", "category", "siteSettings", "ohpCover"]]{
   _id, _type, _updatedAt,
   "label": coalesce(title, name, postTitle, select(_type == "siteSettings" => "Site settings", "Untitled")),
   "thumb": coalesce(images[0].asset->url, cover.asset->url, image.asset->url),
   "count": count(images),
+  "empty": _type == "project" && count(coalesce(images, [])) == 0,
   "isNew": !defined(*[_id == string::split(^._id, "drafts.")[1]][0]._id)
 } | order(_type asc, label asc)`
 
-const TYPES = {project: 'Project', person: 'Person', category: 'Collection', siteSettings: 'Settings', ohpCover: 'ONE HOUR PHOTO'}
+const TYPES = {project: 'Shoot', person: 'Person', category: 'Select', siteSettings: 'Settings', ohpCover: 'ONE HOUR PHOTO'}
 
 export function BulkPublish() {
   const client = useClient({apiVersion: '2025-10-01'})
@@ -34,6 +36,14 @@ export function BulkPublish() {
       return n
     })
 
+  const empty = useMemo(() => new Set((drafts || []).filter((d) => d.empty).map((d) => d._id)), [drafts])
+  const actionFor = (draftId) => {
+    const publishedId = draftId.replace(/^drafts\./, '')
+    return empty.has(draftId)
+      ? {actionType: 'sanity.action.document.delete', publishedId, includeDrafts: [draftId]}
+      : {actionType: 'sanity.action.document.publish', draftId, publishedId}
+  }
+
   const publish = async () => {
     const list = ids.filter((id) => picked.has(id))
     if (!list.length) return
@@ -45,19 +55,13 @@ export function BulkPublish() {
     for (let i = 0; i < list.length; i += 20) {
       const batch = list.slice(i, i + 20)
       try {
-        await client.action(
-          batch.map((draftId) => ({
-            actionType: 'sanity.action.document.publish',
-            draftId,
-            publishedId: draftId.replace(/^drafts\./, ''),
-          })),
-        )
+        await client.action(batch.map(actionFor))
         done += batch.length
       } catch (e) {
         // Try that batch one by one to find the one that won't go.
         for (const draftId of batch) {
           try {
-            await client.action({actionType: 'sanity.action.document.publish', draftId, publishedId: draftId.replace(/^drafts\./, '')})
+            await client.action(actionFor(draftId))
             done++
           } catch {
             failed++
@@ -121,7 +125,11 @@ export function BulkPublish() {
                         {d.count ? ` · ${d.count} photo${d.count === 1 ? '' : 's'}` : ''}
                       </Text>
                     </Stack>
-                    <Badge tone={d.isNew ? 'caution' : 'primary'}>{d.isNew ? 'New' : 'Changed'}</Badge>
+                    {d.empty ? (
+                      <Badge tone="critical">Empty · will be deleted</Badge>
+                    ) : (
+                      <Badge tone={d.isNew ? 'caution' : 'primary'}>{d.isNew ? 'New' : 'Changed'}</Badge>
+                    )}
                   </Flex>
                 </Card>
               ))}

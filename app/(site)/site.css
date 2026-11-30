@@ -119,7 +119,7 @@ img { max-width: 100%; }
 @media (max-width: 1100px) { .row { grid-template-columns: repeat(12, minmax(0, 1fr)); } .row .ph { grid-column: var(--gt); } }
 @media (max-width: 700px) { .row { grid-template-columns: repeat(6, minmax(0, 1fr)); } .row .ph { grid-column: var(--gm); align-self: var(--am); } }
 
-/* Sticky title bar on People and Collections */
+/* Sticky title bar on People index and Selects */
 .bar { position: sticky; top: 0; z-index: 5; background: var(--paper); display: flex; align-items: center; justify-content: space-between; padding: 20px 0; min-height: 15px; }
 .views { display: flex; align-items: center; gap: 4px; margin: -14px -14px -14px 0; }
 .site .icon { width: 40px; height: 44px; display: flex; align-items: center; justify-content: center; text-align: center; opacity: 0.28; transition: opacity 0.2s; }
