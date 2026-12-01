@@ -7,6 +7,7 @@ import {ImagesWithBulkTags} from '../components/ImagesWithBulkTags'
 import {TaggedPhotos} from '../components/TaggedPhotos'
 import {LibraryImageInput} from '../components/LibraryImageInput'
 import {PaletteColorInput} from '../components/PaletteColorInput'
+import {PersonPhotosInput} from '../components/PersonPhotosInput'
 
 export const project = defineType({
   name: 'project',
@@ -352,7 +353,7 @@ export const person = defineType({
       type: 'array',
       description:
         'Photos of this person. Drag several in at once; drag to reorder. Tag any with Selects (e.g. Portraits) to show them there too. Photos from Shoots where they’re tagged show on their page as well, after these.',
-      components: {input: ImagesWithBulkTags},
+      components: {input: PersonPhotosInput},
       options: {layout: 'grid'},
       of: [
         defineArrayMember({
