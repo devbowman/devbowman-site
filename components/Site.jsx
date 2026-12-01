@@ -255,6 +255,15 @@ function Rows({rows, photos, onOpen}) {
 const keysOf = (rows) => rows.flatMap((r) => r.items.map((it) => it.photo))
 
 function Cards({items, onPick}) {
+  // On a computer, quietly load the hover photos as soon as the grid shows, so the first flip is instant.
+  useEffect(() => {
+    if (!canHover()) return
+    const all = items.flatMap((x) => x.flips || [])
+    if (!all.length) return
+    const idle = window.requestIdleCallback || ((f) => setTimeout(f, 300))
+    const id = idle(() => all.forEach((p) => (new Image().src = sized(p.src, FLIP_W))))
+    return () => (window.cancelIdleCallback || clearTimeout)(id)
+  }, [items])
   return (
     <div className="cards">
       {items.map((x) => (
@@ -266,17 +275,13 @@ function Cards({items, onPick}) {
 
 // A cover that, on a computer, flips through up to 10 of its photos as the mouse moves across it
 // (each spot always shows the same photo, so moving back goes back). Off it, the cover again.
+const FLIP_W = 640 // sharp at card size on a retina screen, ~50 KB each
 const canHover = () => typeof matchMedia !== 'undefined' && matchMedia('(hover: hover) and (pointer: fine)').matches
 function Card({x, onPick}) {
   const [i, setI] = useState(null)
   const flips = x.flips || []
-  const warm = useRef(false)
   const onMove = (e) => {
     if (flips.length < 2 || !canHover()) return
-    if (!warm.current) {
-      warm.current = true
-      flips.forEach((p) => (new Image().src = sized(p.src, 900)))
-    }
     const r = e.currentTarget.getBoundingClientRect()
     setI(Math.min(flips.length - 1, Math.max(0, Math.floor(((e.clientX - r.left) / r.width) * flips.length))))
   }
@@ -285,7 +290,7 @@ function Card({x, onPick}) {
     <button className="card item" style={{'--c': x.color}} onClick={() => onPick(x.slug)}>
       <span className="ph" onMouseMove={onMove} onMouseLeave={() => setI(null)}>
         <Img p={x.cover} cover sizes="(max-width: 700px) 50vw, 25vw" />
-        {flip && <img className="flip" src={sized(flip.src, 900)} alt="" aria-hidden="true" />}
+        {flip && <img className="flip" src={sized(flip.src, FLIP_W)} alt="" aria-hidden="true" />}
       </span>
       <span>{x.title || x.name}</span>
     </button>
@@ -720,6 +725,8 @@ export default function Site({site, ohp, initial = null}) {
     return () => ro.disconnect()
   }, [])
 
+  const selectCards = useMemo(() => collections.map((c) => ({...c, flips: c.photos.slice(0, 10).map((k) => photos[k])})), [collections, photos])
+
   const nav = (s) => go({section: s})
 
   let view = null
@@ -753,7 +760,7 @@ export default function Site({site, ohp, initial = null}) {
         <Bar title="Selects" mode={mode} setMode={setMode} back={collection ? () => go({section: 'selects'}) : null} />
         {mode === 'grid' ? (
           <Cards
-            items={collections.map((c) => ({...c, flips: c.photos.slice(0, 10).map((k) => photos[k])}))}
+            items={selectCards}
             onPick={(slug) => go({section: 'selects', item: slug})}
           />
         ) : (
