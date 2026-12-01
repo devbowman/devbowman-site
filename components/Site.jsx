@@ -661,6 +661,16 @@ export default function Site({site, ohp, initial = null}) {
   const lastDev = useRef(route)
   if (route.panel === 'dev') lastDev.current = route
 
+  // On phones the sidebar is a bar across the top; the title bar below it sticks right under it.
+  const side = useRef(null)
+  useEffect(() => {
+    const el = side.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(() => document.documentElement.style.setProperty('--sideh', `${Math.ceil(el.getBoundingClientRect().height)}px`))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+
   const nav = (s) => go({section: s})
 
   let view = null
@@ -739,7 +749,7 @@ export default function Site({site, ohp, initial = null}) {
       >
         <section className={`panel dev-panel${box ? ' locked' : ''}`} aria-label="Dev Bowman" ref={scroller}>
           <div className="shell">
-            <aside className="side">
+            <aside className="side" ref={side}>
               <span className="nav-row">
                 <button className="nav-link home-link" onClick={() => go({section: 'home'})} aria-label="Dev Bowman, home">
                   <Logo />
