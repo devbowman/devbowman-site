@@ -197,6 +197,8 @@ img { max-width: 100%; }
   .index { position: static; width: 100%; max-height: none; overflow: visible; padding-bottom: 40px; }
   .split.has-item .index { display: none; }
   .split:not(.has-item) .photos { display: none; }
+  /* The open person's page fills the screen, so the empty space around and below the photos can be tapped to go back. */
+  .split.has-item .photos { min-height: calc(100svh - var(--band, 0px) - var(--sideh, 54px) - 50px); }
   .site .bar .back { display: inline; }
   .letter { top: calc(var(--sideh, 54px) + 46px); }
 }

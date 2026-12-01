@@ -763,7 +763,19 @@ export default function Site({site, ohp, initial = null}) {
         onTouchEnd={onTouchEnd}
         onTouchCancel={onTouchEnd}
       >
-        <section className={`panel dev-panel${box ? ' locked' : ''}`} aria-label="Dev Bowman" ref={scroller}>
+        <section
+          className={`panel dev-panel${box ? ' locked' : ''}`}
+          aria-label="Dev Bowman"
+          ref={scroller}
+          // On a phone, with one person (or Select) open, tapping anywhere that isn't a photo,
+          // a link or the menu goes back to the list.
+          onClick={(e) => {
+            if (!route.item || !['people', 'selects'].includes(route.section)) return
+            if (!window.matchMedia('(max-width: 900px)').matches) return
+            if (e.target.closest('.ph, a, button, input, .side, .bar, .lightbox')) return
+            go({section: route.section})
+          }}
+        >
           <div className="shell">
             <aside className="side" ref={side}>
               <span className="nav-row">
