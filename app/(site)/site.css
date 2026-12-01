@@ -136,7 +136,10 @@ img { max-width: 100%; }
 .index ul { list-style: none; margin: 0; padding: 0; flex-grow: 1; min-width: 0; }
 .index ul li { margin: 0; }
 .site .item { transition: color 0.2s; }
-.site .index .item { display: block; width: 100%; padding: 6px 0; }
+/* Only the name itself responds to the mouse, not the empty space after it. */
+.site .index .item { display: inline-block; width: auto; max-width: 100%; padding: 6px 0; text-align: left; }
+/* On phones the whole row is the tap target. */
+@media (max-width: 900px) { .site .index .item { display: block; width: 100%; } }
 .site .item:hover { color: var(--c); }
 .photos { flex-grow: 1; min-width: 0; animation: rise 0.5s var(--ease); }
 .photos .rows { padding-top: 20px; }
