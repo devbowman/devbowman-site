@@ -77,6 +77,27 @@ function swapRefs(node, from, to) {
   return hit
 }
 
+function ShootSelect({shoots, label, onPick}) {
+  return (
+    <select
+      defaultValue=""
+      onChange={(e) => {
+        const v = e.currentTarget.value
+        e.currentTarget.value = ''
+        if (v) onPick(v)
+      }}
+      style={{font: 'inherit', fontSize: 13, padding: '5px 8px', borderRadius: 4, maxWidth: 320}}
+    >
+      <option value="">{label}</option>
+      {(shoots || []).map((sh) => (
+        <option key={sh._id} value={sh._id}>
+          {sh.title}
+        </option>
+      ))}
+    </select>
+  )
+}
+
 export function HiRes() {
   const client = useClient({apiVersion: '2025-10-01'})
   const {projectId, dataset} = client.config()
@@ -142,7 +163,7 @@ export function HiRes() {
 
   // A photo that isn't on the site yet: add it to a shoot (live; tag people on it afterwards).
   const addTo = async (entry, shootId) => {
-    note(entry.name, {status: 'Adding…', shootOptions: null})
+    note(entry.name, {status: 'Adding…', options: null, pending: false})
     try {
       const asset = await client.assets.upload('image', entry.file, {filename: entry.file.name})
       const item = {_type: 'image', _key: Math.random().toString(36).slice(2, 12), asset: {_type: 'reference', _ref: asset._id}}
@@ -165,10 +186,10 @@ export function HiRes() {
     const have = Math.max(...refs.map(pixels))
     if (bmp.width * bmp.height <= have * 1.05) {
       const p = parse(refs.find((r) => pixels(r) === have))
-      note(f.name, {status: `Already on your site at ${p.w}×${p.h}, same size or bigger. Nothing uploaded.`, ref: refs[0], options: null, file: null})
+      note(f.name, {status: `Already on your site at ${p.w}×${p.h}, same size or bigger. Nothing uploaded.`, ref: refs[0], options: null, file: null, pending: false})
       return
     }
-    note(f.name, {status: 'Replacing…', ref: refs[0], options: null})
+    note(f.name, {status: 'Replacing…', ref: refs[0], options: null, pending: false})
     await replace(refs, f)
     note(f.name, {
       status: `Replaced with ${bmp.width}×${bmp.height}${title ? ` · ${title}` : ''}${refs.length > 1 ? ` (and ${refs.length - 1} duplicate${refs.length > 2 ? 's' : ''})` : ''}`,
@@ -181,7 +202,7 @@ export function HiRes() {
     if (!files.length) return
     const chosen = target.current
     target.current = null
-    setLog((l) => [...files.map((f) => ({name: f.name, status: 'Looking…'})), ...l])
+    setLog((l) => [...files.map((f) => ({name: f.name, status: 'Looking…', preview: URL.createObjectURL(f)})), ...l])
 
     // Clicked a photo first: that file replaces that photo (if it's bigger).
     if (chosen) {
@@ -216,9 +237,9 @@ export function HiRes() {
           const refs = [...new Set(sure.map((x) => x.p.ref))]
           await upgrade(f, bmp, refs, sure[0].p.title)
         } else if (scored[0] && scored[0].d <= 60) {
-          note(f.name, {status: 'Not sure which photo this is. Pick it, or say it’s new:', file: f, bmp, options: scored.slice(0, 4).map((x) => x.p)})
+          note(f.name, {status: 'Not sure which photo this is.', file: f, bmp, options: scored.slice(0, 4).map((x) => x.p), pending: true})
         } else {
-          note(f.name, {status: 'Not on your site yet. Nothing uploaded.', file: f, shootOptions: true})
+          note(f.name, {status: 'Looks new: not on your site yet. Nothing uploaded.', file: f, bmp, options: scored.slice(0, 4).map((x) => x.p), pending: true})
         }
       } catch (e) {
         note(f.name, {status: `Couldn't read this file: ${e.message || e}`})
@@ -229,7 +250,10 @@ export function HiRes() {
 
   const choose = async (entry, ref) => {
     try {
-      await upgrade(entry.file, entry.bmp || (await createImageBitmap(entry.file)), [ref])
+      // Include any other copies of that same photo on the site, so no duplicate is left behind.
+      const h = hashes.current.get(ref)
+      const twins = h ? allList.filter((p) => p.ref !== ref && hashes.current.get(p.ref) && dist(hashes.current.get(p.ref), h) <= 20).map((p) => p.ref) : []
+      await upgrade(entry.file, entry.bmp || (await createImageBitmap(entry.file)), [...new Set([ref, ...twins])])
     } catch (e) {
       note(entry.name, {status: `Couldn't replace: ${e.message || e}`})
     }
@@ -244,7 +268,9 @@ export function HiRes() {
   return (
     <Box padding={4} style={{maxWidth: 1100, margin: '0 auto'}}>
       <Stack space={4}>
-        <Heading size={2}>Hi-res</Heading>
+        <Box paddingBottom={2}>
+          <Heading size={2}>Hi-res</Heading>
+        </Box>
         <Text muted size={1}>
           Drop photos below, as many as you like, with any file names. Each one is compared with every photo on your site by how it
           looks, before anything is uploaded. If it's a bigger version of a photo you have, it replaces it everywhere it's used (people,
@@ -286,48 +312,73 @@ export function HiRes() {
         />
 
         {log.length > 0 && (
-          <Stack space={2}>
-            {log.map((x) => (
-              <Card key={x.name} padding={2} radius={2} border>
-                <Stack space={2}>
-                  <Flex gap={2} align="center">
-                    {x.ref && <img src={url(x.ref, 80)} alt="" style={{width: 32, height: 40, objectFit: 'cover'}} />}
-                    <Text size={1} weight="medium">
-                      {x.name}
+          <Stack space={3}>
+            {(() => {
+              const waiting = log.filter((x) => x.pending && x.file)
+              return waiting.length > 1 ? (
+                <Card padding={3} radius={2} tone="caution">
+                  <Flex gap={3} align="center" wrap="wrap">
+                    <Text size={1}>
+                      {waiting.length} photos need a decision. If they're all new photos from one shoot, add them all to:
                     </Text>
-                    <Text size={1} muted>
+                    <ShootSelect shoots={shoots} label="Choose a shoot…" onPick={(id) => waiting.forEach((x) => addTo(x, id))} />
+                  </Flex>
+                </Card>
+              ) : null
+            })()}
+            {log.map((x) => (
+              <Card key={x.name} padding={3} radius={2} border>
+                <div style={{display: 'flex', gap: 16, alignItems: 'flex-start'}}>
+                  <div style={{flex: 'none', textAlign: 'center'}}>
+                    <img src={x.preview} alt="" style={{display: 'block', width: 120, height: 150, objectFit: 'contain', background: 'rgba(127,127,127,.15)', borderRadius: 3}} />
+                    <div style={{fontSize: 10, opacity: 0.6, marginTop: 4}}>Your file</div>
+                  </div>
+                  {x.ref && !x.pending && (
+                    <div style={{flex: 'none', textAlign: 'center'}}>
+                      <img src={url(x.ref, 240)} alt="" style={{display: 'block', width: 120, height: 150, objectFit: 'contain', background: 'rgba(127,127,127,.15)', borderRadius: 3}} />
+                      <div style={{fontSize: 10, opacity: 0.6, marginTop: 4}}>On your site</div>
+                    </div>
+                  )}
+                  <Stack space={3} flex={1}>
+                    <Text size={1} weight="semibold">
                       {x.status}
                     </Text>
-                  </Flex>
-                  {x.options && (
-                    <Flex gap={2} wrap="wrap">
-                      {x.options.map((p) => (
-                        <Card key={p.ref} as="button" type="button" padding={0} radius={2} border onClick={() => choose(x, p.ref)} style={{cursor: 'pointer'}}>
-                          <img src={url(p.ref, 160)} alt="" style={{display: 'block', width: 80, height: 100, objectFit: 'cover'}} />
-                        </Card>
-                      ))}
-                      <Button mode="ghost" text="It’s a new photo" onClick={() => note(x.name, {status: 'Not on your site yet. Nothing uploaded.', options: null, shootOptions: true})} />
-                      <Button mode="bleed" text="Skip" onClick={() => note(x.name, {status: 'Skipped', options: null, file: null})} />
-                    </Flex>
-                  )}
-                  {x.shootOptions && x.file && (
-                    <Flex gap={2} align="center" wrap="wrap">
-                      <select
-                        defaultValue=""
-                        onChange={(e) => e.currentTarget.value && addTo(x, e.currentTarget.value)}
-                        style={{font: 'inherit', fontSize: 13, padding: '4px 6px'}}
-                      >
-                        <option value="">Add it to a shoot…</option>
-                        {(shoots || []).map((sh) => (
-                          <option key={sh._id} value={sh._id}>
-                            {sh.title}
-                          </option>
-                        ))}
-                      </select>
-                      <Button mode="bleed" text="Skip" onClick={() => note(x.name, {status: 'Skipped', shootOptions: null, file: null})} />
-                    </Flex>
-                  )}
-                </Stack>
+                    <Text size={0} muted>
+                      {x.name}
+                    </Text>
+                    {x.pending && x.file && (
+                      <>
+                        {x.options?.length > 0 && (
+                          <Stack space={2}>
+                            <Text size={1}>Is it one of these? Click it to swap yours in:</Text>
+                            <div style={{display: 'flex', gap: 8, flexWrap: 'wrap'}}>
+                              {x.options.map((p) => (
+                                <button
+                                  key={p.ref}
+                                  type="button"
+                                  onClick={() => choose(x, p.ref)}
+                                  title={p.title}
+                                  style={{all: 'unset', cursor: 'pointer', width: 96}}
+                                >
+                                  <img src={url(p.ref, 200)} alt="" style={{display: 'block', width: 96, height: 120, objectFit: 'cover', borderRadius: 3}} />
+                                  <div style={{fontSize: 10, opacity: 0.7, marginTop: 3, lineHeight: 1.2, overflow: 'hidden', maxHeight: 24}}>{p.title}</div>
+                                </button>
+                              ))}
+                            </div>
+                          </Stack>
+                        )}
+                        <Flex gap={2} align="center" wrap="wrap">
+                          <Text size={1}>Or add it as a new photo to</Text>
+                          {[...new Map((x.options || []).map((p) => [p.shoot, p.title])).entries()].slice(0, 2).map(([id, title]) => (
+                            <Button key={id} mode="ghost" fontSize={1} padding={2} text={title} onClick={() => addTo(x, id)} />
+                          ))}
+                          <ShootSelect shoots={shoots} label="another shoot…" onPick={(id) => addTo(x, id)} />
+                          <Button mode="bleed" fontSize={1} padding={2} text="Skip" onClick={() => note(x.name, {status: 'Skipped. Nothing uploaded.', options: null, file: null, pending: false})} />
+                        </Flex>
+                      </>
+                    )}
+                  </Stack>
+                </div>
               </Card>
             ))}
           </Stack>
