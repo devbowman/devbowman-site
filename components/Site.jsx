@@ -319,7 +319,7 @@ function Card({x, onPick}) {
 }
 
 // A list down the left (A–Z for people), the chosen one's photos on the right.
-function IndexView({items, current, chosen, onPick, onHover, onLeave, letters, rows, photos, onOpen, intro}) {
+function IndexView({items, current, chosen, onPick, onHover, letters, rows, photos, onOpen, intro}) {
   const groups = useMemo(() => {
     if (!letters) return [{letter: '', items}]
     const g = []
@@ -333,7 +333,7 @@ function IndexView({items, current, chosen, onPick, onHover, onLeave, letters, r
   }, [items, letters])
   return (
     <div className={`split${chosen ? ' has-item' : ''}`}>
-      <ul className={`index${letters ? '' : ' plain'}`} onMouseLeave={onLeave}>
+      <ul className={`index${letters ? '' : ' plain'}`}>
         {groups.map((g) => (
           <li key={g.letter || 'all'}>
             {letters && <span className="letter">{g.letter}</span>}
@@ -677,11 +677,7 @@ export default function Site({site, ohp, initial = null}) {
     if (route.item && m === 'grid') go({section: route.section})
   }
   // In the index view with nobody picked yet, show the first one (on wide screens).
-  // Pointing at a name (on a computer) previews that person; moving off the names goes back to the one you clicked.
-  const [preview, setPreview] = useState(null)
-  useEffect(() => setPreview(null), [route])
-  const previewed = route.section === 'people' && preview ? people.find((x) => x.slug === preview) || null : null
-  const shownPerson = previewed || person || (route.section === 'people' && mode === 'index' ? people[0] : null)
+  const shownPerson = person || (route.section === 'people' && mode === 'index' ? people[0] : null)
   const shownCollection = collection || (route.section === 'selects' && mode === 'index' ? collections[0] : null)
   const personRows = useMemo(() => (shownPerson ? autoRows(shownPerson.photos, shownPerson.id) : null), [shownPerson])
   const collectionRows = useMemo(
@@ -780,15 +776,14 @@ export default function Site({site, ohp, initial = null}) {
             chosen={!!person}
             letters
             onPick={(slug) => go({section: 'people', item: slug})}
-            // On a computer, pointing at a name previews their page; a click is what sticks.
+            // On a computer, pointing at a name shows their page (the address follows, without filling up Back).
             onHover={(slug) => {
               if (!canHover() || innerWidth <= 900) return
               // Get the names just above and below ready too, since the mouse is probably heading there.
               const at = people.findIndex((x) => x.slug === slug)
               for (const d of [1, -1, 2, -2]) warmPerson(people[at + d], photos)
-              setPreview(slug)
+              if (slug !== route.item) go({section: 'people', item: slug}, 'replace')
             }}
-            onLeave={() => setPreview(null)}
             rows={personRows}
             photos={photos}
             onOpen={personRows ? open(personRows) : null}
