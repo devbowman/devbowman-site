@@ -26,3 +26,18 @@ jobs:
         env:
           SANITY_WRITE_TOKEN: ${{ secrets.SANITY_WRITE_TOKEN }}
           DRY_RUN: ${{ (github.event_name == 'push' || inputs.dry_run) && '1' || '0' }}
+      # While the slider is hidden the 4-hourly rebuild is off, so rebuild once here each week.
+      - name: Is the ONE HOUR PHOTO slider showing?
+        id: slider
+        run: |
+          q='*[_id=="siteSettings"][0].showOhpSwitch'
+          v=$(curl -fsS -G "https://tf3i75mr.apicdn.sanity.io/v2025-10-01/data/query/production" --data-urlencode "query=$q" | jq -r '.result')
+          echo "Slider showing: $v"
+          echo "showing=$([ "$v" = "true" ] && echo yes || echo no)" >> "$GITHUB_OUTPUT"
+      - name: Rebuild the site (slider hidden)
+        if: steps.slider.outputs.showing != 'yes' && github.event_name != 'push'
+        env:
+          HOOK: ${{ secrets.CF_DEPLOY_HOOK }}
+        run: |
+          if [ -z "$HOOK" ]; then echo "CF_DEPLOY_HOOK is not set"; exit 0; fi
+          curl -fsS -X POST "$HOOK"
