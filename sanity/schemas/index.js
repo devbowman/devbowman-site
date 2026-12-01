@@ -150,6 +150,13 @@ export const siteSettings = defineType({
       description: 'Optional. The line under the title in link previews. Leave empty for: "Dev Bowman, film photographer based in Brooklyn, and the creator of ONE HOUR PHOTO."',
     }),
     defineField({
+      name: 'showOhpSwitch',
+      title: 'Show the Dev Bowman / ONE HOUR PHOTO switch',
+      type: 'boolean',
+      initialValue: false,
+      description: 'The slider at the top of the site that flips over to ONE HOUR PHOTO. Off: it’s hidden and the site is just your work.',
+    }),
+    defineField({
       name: 'ohpIntro',
       title: 'ONE HOUR PHOTO intro',
       type: 'text',

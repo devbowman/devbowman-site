@@ -516,7 +516,12 @@ function Covers({projects}) {
 // ---------- the site ----------
 export default function Site({site, ohp, initial = null}) {
   const {photos, people, collections} = site
-  const [route, setRoute] = useState(() => initial || {panel: 'dev', section: 'home', item: null})
+  // The Dev Bowman / ONE HOUR PHOTO switch at the top can be turned off in Site settings;
+  // then the ONE HOUR PHOTO side (and /ohp) lead to the home page instead.
+  const showSwitch = !!site.showSwitch
+  const [route, setRoute] = useState(() =>
+    initial && (showSwitch || initial.panel !== 'ohp') ? initial : {panel: 'dev', section: 'home', item: null},
+  )
   const [modes, setModes] = useState({people: 'index', selects: 'grid'})
   const [box, setBox] = useState(null) // {keys, i}
   const scroller = useRef(null)
@@ -557,7 +562,8 @@ export default function Site({site, ohp, initial = null}) {
   const pendingTop = useRef(null)
   const go = useCallback((next, push = true) => {
     const cur = routeRef.current
-    const r = {panel: 'dev', section: 'home', item: null, ...next}
+    let r = {panel: 'dev', section: 'home', item: null, ...next}
+    if (!site.showSwitch && r.panel === 'ohp') r = {panel: 'dev', section: 'home', item: null}
     setBox(null)
     if (r.panel === 'dev' && cur.panel === 'dev' && (cur.section !== r.section || cur.item !== r.item)) {
       // Ryan's sweep only plays when you move between sections (Home, About, Selects, People index),
@@ -653,7 +659,7 @@ export default function Site({site, ohp, initial = null}) {
   }
   const onTouchMove = (e) => {
     const d = drag.current
-    if (!d) return
+    if (!d || !showSwitch) return
     const t = e.touches[0]
     const dx = t.clientX - d.x
     const dy = t.clientY - d.y
@@ -740,22 +746,24 @@ export default function Site({site, ohp, initial = null}) {
   }
 
   return (
-    <div className="site">
-      <header className={`top on-${route.panel}`}>
-        <nav className="pill" aria-label="Sides" ref={pill}>
-          <span className="knob" style={{width: knob.w, transform: `translateX(${knob.x}px)`}} />
-          {PANELS.map((k) => (
-            <button
-              key={k}
-              data-go={k}
-              aria-current={route.panel === k ? 'page' : undefined}
-              onClick={() => go(k === 'ohp' ? {panel: 'ohp'} : {...lastDev.current, panel: 'dev'})}
-            >
-              {PANEL_LABELS[k]}
-            </button>
-          ))}
-        </nav>
-      </header>
+    <div className={`site${showSwitch ? '' : ' no-switch'}`}>
+      {showSwitch && (
+        <header className={`top on-${route.panel}`}>
+          <nav className="pill" aria-label="Sides" ref={pill}>
+            <span className="knob" style={{width: knob.w, transform: `translateX(${knob.x}px)`}} />
+            {PANELS.map((k) => (
+              <button
+                key={k}
+                data-go={k}
+                aria-current={route.panel === k ? 'page' : undefined}
+                onClick={() => go(k === 'ohp' ? {panel: 'ohp'} : {...lastDev.current, panel: 'dev'})}
+              >
+                {PANEL_LABELS[k]}
+              </button>
+            ))}
+          </nav>
+        </header>
+      )}
 
       <main
         className="strip"
