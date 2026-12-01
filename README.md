@@ -9,7 +9,7 @@ The pill at the top slides between two sides:
 - **Dev Bowman** (design by Ryan): a collage home page, **About**, **Selects** and **People index**.
   - **Home**: the rows in *Site settings → Home page*. Each row holds one or two photos with a size and position; *Choose from your shoots* picks any photo you've already uploaded (search by person, shoot or Select), or drop in a new one. Leave it empty and the newest photos are laid out automatically.
   - **Selects**: the Studio's *Selects*, in their order, each with an intro, optional cover and hover color.
-  - **People index**: everyone tagged on a photo (the *People* field on each image), A to Z. Add or rename people under *People index* in the Studio; each can have a hover color.
+  - **People index**: everyone tagged on a photo (the *People* field on each image), A to Z. Add or rename people under *People index* in the Studio. Each name gets a hover color from the palette (picked from the name); click a swatch in the Studio to choose one yourself.
   - Clicking the pink flower beside the current page switches pink mode on and off (remembered per visitor). The cursor leaves Ryan's sparkle trail. Ryan's orange-and-pink sweep plays when you move between sections (Home, About, Selects, People index), not when clicking between names or Selects within one.
   - **About**: bio, email and links from *Site settings*; the photos fade between *About photos*.
 - **ONE HOUR PHOTO**: pulled automatically from https://www.onehour.photo/feed, refreshed every few hours. Nothing to update by hand.

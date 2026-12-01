@@ -6,6 +6,7 @@ import {PhotoInput} from '../components/PhotoInput'
 import {ImagesWithBulkTags} from '../components/ImagesWithBulkTags'
 import {TaggedPhotos} from '../components/TaggedPhotos'
 import {LibraryImageInput} from '../components/LibraryImageInput'
+import {PaletteColorInput} from '../components/PaletteColorInput'
 
 export const project = defineType({
   name: 'project',
@@ -311,7 +312,8 @@ export const person = defineType({
       name: 'color',
       title: 'Color',
       type: 'string',
-      description: 'Optional. The name turns this color on hover, e.g. #B55C0A. Leave empty for one picked from the name.',
+      description: 'The name turns this color on hover. Leave empty and the site picks one from the palette.',
+      components: {input: PaletteColorInput},
       validation: (r) => r.regex(/^#[0-9a-fA-F]{6}$/, {name: 'hex color'}),
     }),
     defineField({
