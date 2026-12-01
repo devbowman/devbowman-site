@@ -1,4 +1,4 @@
-import {useCallback, useEffect, useMemo, useState} from 'react'
+import {useCallback, useEffect, useMemo, useRef, useState} from 'react'
 import {Box, Button, Card, Checkbox, Flex, Stack, Text} from '@sanity/ui'
 import {useClient, useFormValue} from 'sanity'
 
@@ -6,7 +6,8 @@ const QUERY = `*[_type in ["project", "person"] && !(_id in path("drafts.**")) &
   _id, "title": coalesce(title, name), "imgs": images[$tag in tags[]._ref]{_key, "ref": asset._ref}
 }`
 
-// On a tag's page: every published photo with this tag, with bulk "remove tag".
+// On a Select's page: every published photo in it, in the order the site shows them.
+// Drag to reorder (saved straight away); tick photos to take them out of the Select.
 export function TaggedPhotos() {
   const client = useClient({apiVersion: '2025-10-01'})
   const {projectId, dataset} = client.config()
@@ -31,6 +32,46 @@ export function TaggedPhotos() {
   }, [client, load])
 
   const all = useMemo(() => (groups || []).flatMap((p) => p.imgs.map((i) => `${p._id}|${i._key}`)), [groups])
+
+  // One flat list in the site's order: the saved order first, then anything not placed yet.
+  const saved = useFormValue(['photoOrder'])
+  const [list, setList] = useState([])
+  useEffect(() => {
+    const items = (groups || []).flatMap((p) => p.imgs.map((i) => ({k: `${p._id}|${i._key}`, id: `${p._id}-${i._key}`, ref: i.ref, title: p.title})))
+    const at = new Map((saved || []).map((k, i) => [k, i]))
+    setList(
+      items
+        .map((x, i) => [x, at.has(x.id) ? at.get(x.id) : at.size + i])
+        .sort((a, b) => a[1] - b[1])
+        .map(([x]) => x),
+    )
+  }, [groups]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const dragFrom = useRef(null)
+  const [over, setOver] = useState(null)
+  const [saving, setSaving] = useState('')
+  const saveOrder = async (next) => {
+    setSaving('Saving order…')
+    try {
+      const order = next.map((x) => x.id)
+      const tx = client.transaction()
+      tx.patch(tag, (p) => p.set({photoOrder: order}))
+      const draft = await client.fetch(`*[_id == $id][0]._id`, {id: `drafts.${tag}`})
+      if (draft) tx.patch(draft, (p) => p.set({photoOrder: order}))
+      await tx.commit()
+      setSaving('Order saved. The site updates within a minute.')
+    } catch (e) {
+      setSaving(`Couldn't save the order: ${e.message}`)
+    }
+  }
+  const move = (from, to) => {
+    if (from == null || to == null || from === to) return
+    const next = [...list]
+    const [x] = next.splice(from, 1)
+    next.splice(to, 0, x)
+    setList(next)
+    saveOrder(next)
+  }
   const thumb = (ref) => {
     const m = /^image-([a-zA-Z0-9]+)-(\d+x\d+)-(\w+)$/.exec(ref || '')
     return m ? `https://cdn.sanity.io/images/${projectId}/${dataset}/${m[1]}-${m[2]}.${m[3]}?w=200&h=250&fit=crop&auto=format` : null
@@ -76,7 +117,7 @@ export function TaggedPhotos() {
   if (!groups.length)
     return (
       <Text size={1} muted>
-        No published photos use this tag yet, so it's hidden from the filter on the site.
+        No published photos are in this Select yet, so it's hidden on the site.
       </Text>
     )
 
@@ -97,7 +138,7 @@ export function TaggedPhotos() {
           <Button
             fontSize={1}
             tone="critical"
-            text={`Remove tag from selected`}
+            text={`Take selected out of this Select`}
             disabled={busy || !selected.size}
             onClick={remove}
           />
@@ -108,32 +149,54 @@ export function TaggedPhotos() {
           {note}
         </Text>
       )}
-      {groups.map((p) => (
-        <Stack key={p._id} space={2}>
-          <Text size={1} muted>
-            {p.title}
-          </Text>
-          <div style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(88px, 1fr))', gap: 8}}>
-            {p.imgs.map((i) => {
-              const k = `${p._id}|${i._key}`
-              const on = selected.has(k)
-              const src = thumb(i.ref)
-              return (
-                <Card key={k} as="label" radius={2} border tone={on ? 'critical' : 'default'} style={{cursor: 'pointer', overflow: 'hidden', position: 'relative'}}>
-                  {src ? (
-                    <img src={src} alt="" style={{display: 'block', width: '100%', aspectRatio: '4 / 5', objectFit: 'cover', opacity: on ? 0.6 : 1}} />
-                  ) : (
-                    <Box style={{aspectRatio: '4 / 5'}} />
-                  )}
-                  <Box style={{position: 'absolute', top: 6, left: 6}}>
-                    <Checkbox checked={on} onChange={() => toggle(k)} aria-label="Select photo" />
-                  </Box>
-                </Card>
-              )
-            })}
-          </div>
-        </Stack>
-      ))}
+      <Text size={1} muted>
+        Drag photos to set the order they appear in on the site. {saving}
+      </Text>
+      <div style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(96px, 1fr))', gap: 8}}>
+        {list.map((x, idx) => {
+          const on = selected.has(x.k)
+          const src = thumb(x.ref)
+          return (
+            <div
+              key={x.k}
+              draggable
+              onDragStart={(e) => {
+                dragFrom.current = idx
+                e.dataTransfer.effectAllowed = 'move'
+              }}
+              onDragOver={(e) => {
+                e.preventDefault()
+                if (over !== idx) setOver(idx)
+              }}
+              onDragLeave={() => setOver((o) => (o === idx ? null : o))}
+              onDrop={(e) => {
+                e.preventDefault()
+                setOver(null)
+                move(dragFrom.current, idx)
+                dragFrom.current = null
+              }}
+              onDragEnd={() => setOver(null)}
+              title={x.title}
+              style={{cursor: 'grab', outline: over === idx ? '2px solid var(--card-focus-ring-color, #2276fc)' : 'none', borderRadius: 4}}
+            >
+              <Card radius={2} border tone={on ? 'critical' : 'default'} style={{overflow: 'hidden', position: 'relative'}}>
+                {src ? (
+                  <img src={src} alt="" draggable={false} style={{display: 'block', width: '100%', aspectRatio: '4 / 5', objectFit: 'cover', opacity: on ? 0.6 : 1}} />
+                ) : (
+                  <Box style={{aspectRatio: '4 / 5'}} />
+                )}
+                <Box style={{position: 'absolute', top: 6, left: 6}}>
+                  <Checkbox checked={on} onChange={() => toggle(x.k)} aria-label="Select photo" />
+                </Box>
+                <span style={{position: 'absolute', top: 6, right: 6, background: 'rgba(0,0,0,.55)', color: '#fff', fontSize: 10, padding: '1px 5px', borderRadius: 8}}>
+                  {idx + 1}
+                </span>
+              </Card>
+              <div style={{fontSize: 10, opacity: 0.65, marginTop: 3, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis'}}>{x.title}</div>
+            </div>
+          )
+        })}
+      </div>
     </Stack>
   )
 }
