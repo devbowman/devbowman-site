@@ -6,7 +6,7 @@
 //     the article's photos at full size (not the designed cover), For = "ONE HOUR PHOTO" and Link = the post.
 // Every post it has looked at is remembered (document "ohpImport"), so a person you delete or rename is never re-added.
 //
-// Run by .github/workflows/ohp-people.yml. Needs SANITY_WRITE_TOKEN (an Editor token) unless DRY_RUN=1.
+// Run by .github/workflows/ohp-people.yml (Fridays around 5pm, or from the Actions tab). Needs SANITY_WRITE_TOKEN (an Editor token) unless DRY_RUN=1.
 
 import {createClient} from '@sanity/client'
 

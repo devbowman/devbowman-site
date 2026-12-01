@@ -3,7 +3,7 @@
 name: ONE HOUR PHOTO → People index
 on:
   schedule:
-    - cron: '43 13 * * *' # daily, 8:43am New York
+    - cron: '7 22 * * 5' # Fridays around 5pm New York (6pm in summer; GitHub's clock is UTC)
   push: # a dry run whenever the importer itself changes on the preview branch
     branches: [ryan-design]
     paths: [scripts/ohp-people.mjs, .github/workflows/ohp-people.yml]
