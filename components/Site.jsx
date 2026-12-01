@@ -273,7 +273,7 @@ function Cards({items, onPick}) {
   )
 }
 
-// A cover that, on a computer, flips through up to 10 of its photos as the mouse moves across it
+// A cover that, on a computer, flips through up to 5 of its photos as the mouse moves across it
 // (each spot always shows the same photo, so moving back goes back). Off it, the cover again.
 const FLIP_W = 640 // sharp at card size on a retina screen, ~50 KB each
 const canHover = () => typeof matchMedia !== 'undefined' && matchMedia('(hover: hover) and (pointer: fine)').matches
@@ -725,7 +725,7 @@ export default function Site({site, ohp, initial = null}) {
     return () => ro.disconnect()
   }, [])
 
-  const selectCards = useMemo(() => collections.map((c) => ({...c, flips: c.photos.slice(0, 10).map((k) => photos[k])})), [collections, photos])
+  const selectCards = useMemo(() => collections.map((c) => ({...c, flips: c.photos.slice(0, 5).map((k) => photos[k])})), [collections, photos])
 
   const nav = (s) => go({section: s})
 
