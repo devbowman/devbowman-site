@@ -7,6 +7,10 @@ import {projectId, dataset, apiVersion} from './sanity/env'
 import {schemaTypes} from './sanity/schemas'
 import {structure} from './sanity/structure'
 import {OhpSyncLayout} from './sanity/components/OhpSyncLayout'
+import {BulkPublish} from './sanity/components/BulkPublish'
+import {PublishIcon} from '@sanity/icons/Publish'
+import {ImageIcon} from '@sanity/icons/Image'
+import {HiRes} from './sanity/components/HiRes'
 
 export default defineConfig({
   name: 'default',
@@ -26,5 +30,11 @@ export default defineConfig({
         : actions,
   },
   plugins: [structureTool({structure}), visionTool({defaultApiVersion: apiVersion})],
+  // Top bar: "Publish" puts many changes live at once; "Hi-res" swaps low-res photos for the originals.
+  tools: (prev) => [
+    ...prev,
+    {name: 'publish', title: 'Publish', icon: PublishIcon, component: BulkPublish},
+    {name: 'hi-res', title: 'Hi-res', icon: ImageIcon, component: HiRes},
+  ],
   studio: {components: {layout: OhpSyncLayout}},
 })
