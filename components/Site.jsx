@@ -258,19 +258,42 @@ function Cards({items, onPick}) {
   return (
     <div className="cards">
       {items.map((x) => (
-        <button key={x.id} className="card item" style={{'--c': x.color}} onClick={() => onPick(x.slug)}>
-          <span className="ph">
-            <Img p={x.cover} cover sizes="(max-width: 700px) 50vw, 25vw" />
-          </span>
-          <span>{x.title || x.name}</span>
-        </button>
+        <Card key={x.id} x={x} onPick={onPick} />
       ))}
     </div>
   )
 }
 
+// A cover that, on a computer, flips through up to 10 of its photos as the mouse moves across it
+// (each spot always shows the same photo, so moving back goes back). Off it, the cover again.
+const canHover = () => typeof matchMedia !== 'undefined' && matchMedia('(hover: hover) and (pointer: fine)').matches
+function Card({x, onPick}) {
+  const [i, setI] = useState(null)
+  const flips = x.flips || []
+  const warm = useRef(false)
+  const onMove = (e) => {
+    if (flips.length < 2 || !canHover()) return
+    if (!warm.current) {
+      warm.current = true
+      flips.forEach((p) => (new Image().src = sized(p.src, 900)))
+    }
+    const r = e.currentTarget.getBoundingClientRect()
+    setI(Math.min(flips.length - 1, Math.max(0, Math.floor(((e.clientX - r.left) / r.width) * flips.length))))
+  }
+  const flip = i != null ? flips[i] : null
+  return (
+    <button className="card item" style={{'--c': x.color}} onClick={() => onPick(x.slug)}>
+      <span className="ph" onMouseMove={onMove} onMouseLeave={() => setI(null)}>
+        <Img p={x.cover} cover sizes="(max-width: 700px) 50vw, 25vw" />
+        {flip && <img className="flip" src={sized(flip.src, 900)} alt="" aria-hidden="true" />}
+      </span>
+      <span>{x.title || x.name}</span>
+    </button>
+  )
+}
+
 // A list down the left (A–Z for people), the chosen one's photos on the right.
-function IndexView({items, current, chosen, onPick, letters, rows, photos, onOpen, intro}) {
+function IndexView({items, current, chosen, onPick, onHover, letters, rows, photos, onOpen, intro}) {
   const groups = useMemo(() => {
     if (!letters) return [{letter: '', items}]
     const g = []
@@ -296,6 +319,7 @@ function IndexView({items, current, chosen, onPick, letters, rows, photos, onOpe
                     style={{'--c': x.color, color: current?.id === x.id ? x.color : undefined}}
                     aria-current={current?.id === x.id ? 'true' : undefined}
                     onClick={() => onPick(x.slug)}
+                    onMouseEnter={onHover ? () => onHover(x.slug) : undefined}
                   >
                     {x.name || x.title}
                   </button>
@@ -577,7 +601,7 @@ export default function Site({site, ohp, initial = null}) {
     }
     if (push) {
       const url = '/' + toHash(r)
-      if (url !== location.pathname + location.hash) history.pushState(null, '', url)
+      if (url !== location.pathname + location.hash) history[push === 'replace' ? 'replaceState' : 'pushState'](null, '', url)
     }
     routeRef.current = r
     setRoute(r)
@@ -714,6 +738,8 @@ export default function Site({site, ohp, initial = null}) {
             chosen={!!person}
             letters
             onPick={(slug) => go({section: 'people', item: slug})}
+            // On a computer, pointing at a name shows their page (the address follows, without filling up Back).
+            onHover={(slug) => canHover() && innerWidth > 900 && slug !== route.item && go({section: 'people', item: slug}, 'replace')}
             rows={personRows}
             photos={photos}
             onOpen={personRows ? open(personRows) : null}
@@ -726,7 +752,10 @@ export default function Site({site, ohp, initial = null}) {
       <>
         <Bar title="Selects" mode={mode} setMode={setMode} back={collection ? () => go({section: 'selects'}) : null} />
         {mode === 'grid' ? (
-          <Cards items={collections} onPick={(slug) => go({section: 'selects', item: slug})} />
+          <Cards
+            items={collections.map((c) => ({...c, flips: c.photos.slice(0, 10).map((k) => photos[k])}))}
+            onPick={(slug) => go({section: 'selects', item: slug})}
+          />
         ) : (
           <IndexView
             items={collections}
