@@ -18,7 +18,7 @@ export const project = defineType({
       name: 'title',
       title: 'Title',
       type: 'string',
-      description: 'One shoot (or one batch of uploads), e.g. "Kara Young for Interview". Only you see this. Who is in each photo and which Selects it shows up in are set on the photos themselves.',
+      description: 'A project, e.g. "Kara Young for Interview Magazine". Selects (Editorial, Events, Bridal, Portraits) are made from the photos in Shoots. Only you see this name. Photos of just one person that aren’t a project go in the People index instead.',
       validation: (r) => r.required(),
     }),
     defineField({
@@ -45,7 +45,7 @@ export const project = defineType({
               name: 'people',
               title: 'People',
               type: 'array',
-              description: 'Who is in the photo. Everyone tagged here gets a name in the People index.',
+              description: 'Who is in the photo. The photo also shows on their page in the People index.',
               of: [defineArrayMember({type: 'reference', to: [{type: 'person'}]})],
             }),
             defineField({
@@ -309,6 +309,37 @@ export const person = defineType({
       validation: (r) => r.regex(/^#[0-9a-fA-F]{6}$/, {name: 'hex color'}),
     }),
     defineField({
+      name: 'images',
+      title: 'Photos',
+      type: 'array',
+      description:
+        'Photos of this person. Drag several in at once; drag to reorder. Photos from Shoots where they’re tagged show on their page too, after these.',
+      options: {layout: 'grid'},
+      of: [
+        defineArrayMember({
+          type: 'image',
+          options: {hotspot: true},
+          fields: [
+            defineField({
+              name: 'credit',
+              title: 'For',
+              type: 'string',
+              description: 'Optional. Who it was for, e.g. "Interview Magazine". Shows as "Ashley Gill for Interview Magazine" when the photo is opened.',
+            }),
+            defineField({
+              name: 'people',
+              title: 'Also in this photo',
+              type: 'array',
+              description: 'Optional. Anyone else in it; the photo shows on their page too.',
+              of: [defineArrayMember({type: 'reference', to: [{type: 'person'}]})],
+            }),
+            defineField({name: 'caption', type: 'string', hidden: true}),
+            defineField({name: 'alt', title: 'Description (for screen readers)', type: 'string'}),
+          ],
+        }),
+      ],
+    }),
+    defineField({
       name: 'hidden',
       title: 'Leave out of the People index',
       type: 'boolean',
@@ -316,7 +347,13 @@ export const person = defineType({
     }),
   ],
   orderings: [{title: 'Name', name: 'name', by: [{field: 'name', direction: 'asc'}]}],
-  preview: {select: {title: 'name', hidden: 'hidden'}, prepare: ({title, hidden}) => ({title, subtitle: hidden ? 'Hidden' : undefined})},
+  preview: {
+    select: {title: 'name', hidden: 'hidden', media: 'images.0', n: 'images'},
+    prepare: ({title, hidden, media, n}) => {
+      const count = n ? Object.keys(n).length : 0
+      return {title, media, subtitle: [hidden ? 'Hidden' : null, count ? `${count} photo${count === 1 ? '' : 's'}` : null].filter(Boolean).join(' · ') || undefined}
+    },
+  },
 })
 
 const SIZES = [

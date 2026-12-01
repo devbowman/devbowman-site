@@ -8,8 +8,9 @@ import {useClient} from 'sanity'
 // Not on the site: nothing uploaded unless you pick a shoot for it. Below it, every photo under LIMIT px.
 const LIMIT = 2000
 
-const QUERY = `*[_type == "project" && !(_id in path("drafts.**"))] | order(coalesce(orderRank, "") asc){
-  _id, title, "imgs": images[defined(asset)]{_key, "ref": asset._ref}
+// Shoots first, then people in the People index.
+const QUERY = `*[_type in ["project", "person"] && !(_id in path("drafts.**"))] | order(_type desc, coalesce(orderRank, name, "") asc){
+  _id, _type, "title": coalesce(title, name), "imgs": coalesce(images, [])[defined(asset)]{_key, "ref": asset._ref}
 }`
 
 const parse = (ref) => {
@@ -214,7 +215,7 @@ export function HiRes() {
       const tx = client.transaction()
       for (const doc of docs) {
         const {_rev, _updatedAt, _createdAt, ...rest} = clean(doc)
-        if (rest._type === 'project' && !(rest.images || []).length) tx.delete(rest._id)
+        if (rest._type === 'project' && !(rest.images || []).length) tx.delete(rest._id) // an empty Shoot goes; a person stays
         else tx.createOrReplace(rest)
       }
       if (docs.length) await tx.commit()

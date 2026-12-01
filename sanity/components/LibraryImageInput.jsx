@@ -3,9 +3,9 @@ import {Box, Button, Card, Dialog, Flex, Grid, Stack, Text, TextInput} from '@sa
 import {SearchIcon} from '@sanity/icons/Search'
 import {set, unset, useClient} from 'sanity'
 
-// Every photo in every shoot, newest shoots first, with who's in it.
-const QUERY = `*[_type == "project" && !(_id in path("drafts.**")) && count(images) > 0] | order(coalesce(orderRank, "") asc){
-  _id, title,
+// Every photo in every Shoot, then every person's own photos, with who's in it.
+const QUERY = `*[_type in ["project", "person"] && !(_id in path("drafts.**")) && count(images) > 0] | order(_type desc, coalesce(orderRank, name, "") asc){
+  _id, "title": coalesce(title, name),
   "imgs": images[defined(asset)]{_key, "ref": asset._ref, "people": people[]->name, "selects": tags[]->title, caption}
 }`
 

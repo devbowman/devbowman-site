@@ -26,7 +26,12 @@ In the Studio, open **Hi-res** in the top bar and drop photos in (any number, an
 
 ## Adding work
 
-Go to `https://dev.pictures/studio`, create a Shoot (a folder for one shoot's photos), drag images in, and on each photo set *People* and *Selects*. Publish. The site picks it up within about a minute.
+The Studio has two places for photos:
+
+- **Shoots** are projects, e.g. "Kara Young for Interview Magazine". Tag each photo with its *Selects* (Editorial, Events, Bridal, Portraits); Selects are made only from Shoots. Tag *People* too and the photo also shows on their page.
+- **People index** has one page per person: their name, hover color, and their own photos (anything that isn't part of a Shoot). Each photo can say who it was *For* (e.g. "Interview Magazine"), shown as "Ashley Gill for Interview Magazine" when opened. A person's page on the site shows their own photos first, then Shoot photos they're tagged in.
+
+Publish when done. The site picks it up within about a minute.
 
 ## Fonts
 
