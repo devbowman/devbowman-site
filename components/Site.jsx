@@ -395,6 +395,7 @@ function Lightbox({keys, i, photos, people, step, close}) {
   if (!p) return null
   const names = p.people.map((id) => people.find((x) => x.id === id)?.name).filter(Boolean)
   const next = photos[keys[(i + 1) % keys.length]]
+  const caption = (names.join(', ') || p.project || '') + (names.length && p.credit ? ` for ${p.credit}` : '')
   // On the photo: the left half goes back, the right half goes forward,
   // and when the photo has a link, the middle third opens it.
   const zoneOf = (x) => {
@@ -454,11 +455,12 @@ function Lightbox({keys, i, photos, people, step, close}) {
       </button>
       {next && next !== p && <link rel="preload" as="image" href={sized(next.src, 2200)} />}
       <p className="lb-cap">
-        {(names.join(', ') || p.project || '') + (names.length && p.credit ? ` for ${p.credit}` : '')}
-        {p.link && (
-          <a className="lb-link" href={p.link} target="_blank" rel="noopener" aria-label="Open the story">
-            <Arrow />
+        {p.link ? (
+          <a className="lb-link" href={p.link} target="_blank" rel="noopener">
+            {caption} <Arrow />
           </a>
+        ) : (
+          caption
         )}
       </p>
     </div>
