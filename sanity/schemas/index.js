@@ -134,6 +134,21 @@ export const siteSettings = defineType({
       options: {hotspot: true},
     }),
     defineField({
+      name: 'shareImage',
+      title: 'Sharing image',
+      type: 'image',
+      options: {hotspot: true},
+      components: {input: LibraryImageInput},
+      description:
+        'The picture shown when someone sends a link to dev.pictures (texts, Instagram DMs, Slack…). It’s cropped wide (1200 × 630); set the hotspot to keep the right part in frame. Apps cache previews, so changes can take a while to show up.',
+    }),
+    defineField({
+      name: 'shareText',
+      title: 'Sharing line',
+      type: 'string',
+      description: 'Optional. The line under the title in link previews. Leave empty for: "Dev Bowman, film photographer based in Brooklyn, and the creator of ONE HOUR PHOTO."',
+    }),
+    defineField({
       name: 'ohpIntro',
       title: 'ONE HOUR PHOTO intro',
       type: 'text',

@@ -8,15 +8,30 @@ const base = {
   openGraph: {title: 'Dev Bowman', siteName: 'Dev Bowman', type: 'website', url: 'https://dev.pictures'},
 }
 
-// The favicon comes from Site settings in the Studio; the pink dot is the fallback.
+// The favicon and the link preview (sharing image and line) come from Site settings in the Studio.
 export async function generateMetadata() {
-  let url = null
+  let s = null
   if (!process.env.SANITY_FIXTURE) try {
-    url = await client.fetch(`*[_id == "siteSettings"][0].favicon.asset->url`)
+    s = await client.fetch(`*[_id == "siteSettings"][0]{
+      "favicon": favicon.asset->url,
+      "share": shareImage{"url": asset->url, hotspot},
+      shareText
+    }`)
   } catch {}
+  const url = s?.favicon
   const sized = (n) => `${url}?w=${n}&h=${n}&fit=crop&auto=format`
+  // 1200 × 630 is the shape iMessage, Instagram DMs, Slack and X use; the hotspot stays in frame.
+  const share = s?.share?.url
+    ? `${s.share.url}?w=1200&h=630&fit=crop&auto=format&q=85${
+        s.share.hotspot ? `&crop=focalpoint&fp-x=${s.share.hotspot.x}&fp-y=${s.share.hotspot.y}` : ''
+      }`
+    : null
+  const description = s?.shareText || base.description
   return {
     ...base,
+    description,
+    openGraph: {...base.openGraph, description, ...(share ? {images: [{url: share, width: 1200, height: 630, alt: 'Dev Bowman'}]} : {})},
+    twitter: share ? {card: 'summary_large_image', images: [share]} : {card: 'summary'},
     icons: url
       ? {icon: [{url: sized(32), sizes: '32x32'}, {url: sized(192), sizes: '192x192'}], apple: sized(180)}
       : {icon: '/favicon.svg'},

@@ -189,13 +189,14 @@ img { max-width: 100%; }
   .side { position: sticky; top: 0; z-index: 6; width: auto; align-self: stretch; flex-direction: row; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 0; background: var(--paper); }
   .nav { flex-direction: row; gap: 16px; }
   .nav { align-items: center; }
-  .bar { top: 50px; padding: 12px 0; }
+  /* Sits right under the top bar, whatever its height (measured in Site.jsx), so nothing peeks between them. */
+  .bar { top: calc(var(--sideh, 54px) - 1px); padding: 12px 0; }
   .split { flex-direction: column; align-items: stretch; }
   .index { position: static; width: 100%; max-height: none; overflow: visible; padding-bottom: 40px; }
   .split.has-item .index { display: none; }
   .split:not(.has-item) .photos { display: none; }
   .site .bar .back { display: inline; }
-  .letter { top: 96px; }
+  .letter { top: calc(var(--sideh, 54px) + 46px); }
 }
 
 /* ---------- ONE HOUR PHOTO side ---------- */

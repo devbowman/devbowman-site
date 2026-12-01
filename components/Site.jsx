@@ -1,6 +1,6 @@
 'use client'
 
-import {Fragment, useCallback, useEffect, useMemo, useRef, useState} from 'react'
+import {Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react'
 import {LOGO_FRAMES} from './logoFrames'
 import {autoRows, resolveRows} from '../lib/layout'
 import {createSweep} from './sweep'
@@ -548,6 +548,8 @@ export default function Site({site, ohp, initial = null}) {
   const wipe = () => sweeper.current?.start(scroller.current)
 
   const routeRef = useRef(route)
+  const listTop = useRef({}) // scroll position of each list, for coming back to it
+  const pendingTop = useRef(null)
   const go = useCallback((next, push = true) => {
     const cur = routeRef.current
     const r = {panel: 'dev', section: 'home', item: null, ...next}
@@ -556,7 +558,11 @@ export default function Site({site, ohp, initial = null}) {
       // Ryan's sweep only plays when you move between sections (Home, About, Selects, People index),
       // not when you click between names or Selects inside one.
       if (cur.section !== r.section) wipe()
-      scroller.current?.scrollTo({top: 0})
+      // Leaving a list for one of its names: remember how far down it was.
+      if (!cur.item && r.item && cur.section === r.section) listTop.current[cur.section] = scroller.current?.scrollTop || 0
+      // Coming back from a name to its list: return there instead of the top.
+      const back = cur.item && !r.item && cur.section === r.section && listTop.current[r.section] != null
+      pendingTop.current = back ? listTop.current[r.section] : 0
     }
     if (push) {
       const url = '/' + toHash(r)
@@ -565,6 +571,14 @@ export default function Site({site, ohp, initial = null}) {
     routeRef.current = r
     setRoute(r)
   }, [])
+
+  // After the page changes underneath, scroll to the top, or back to where the list was.
+  useLayoutEffect(() => {
+    if (pendingTop.current == null) return
+    const top = pendingTop.current
+    pendingTop.current = null
+    scroller.current?.scrollTo({top})
+  }, [route])
 
   // Follow the address (first load, back and forward).
   useEffect(() => {
@@ -661,6 +675,16 @@ export default function Site({site, ohp, initial = null}) {
   const lastDev = useRef(route)
   if (route.panel === 'dev') lastDev.current = route
 
+  // On phones the sidebar is a bar across the top; the title bar below it sticks right under it.
+  const side = useRef(null)
+  useEffect(() => {
+    const el = side.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(() => document.documentElement.style.setProperty('--sideh', `${Math.ceil(el.getBoundingClientRect().height)}px`))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+
   const nav = (s) => go({section: s})
 
   let view = null
@@ -739,7 +763,7 @@ export default function Site({site, ohp, initial = null}) {
       >
         <section className={`panel dev-panel${box ? ' locked' : ''}`} aria-label="Dev Bowman" ref={scroller}>
           <div className="shell">
-            <aside className="side">
+            <aside className="side" ref={side}>
               <span className="nav-row">
                 <button className="nav-link home-link" onClick={() => go({section: 'home'})} aria-label="Dev Bowman, home">
                   <Logo />
