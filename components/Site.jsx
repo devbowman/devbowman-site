@@ -41,16 +41,37 @@ function Arrow() {
 
 const sized = (src, w) => `${src}${src.includes('?') ? '&' : '?'}w=${w}`
 
+const srcSetOf = (p) => {
+  const max = Math.max(p.w || 0, 480)
+  const set = WIDTHS.filter((w) => w <= max * 1.05)
+  return (set.length ? set : [480]).map((w) => `${sized(p.src, w)} ${w}w`).join(', ')
+}
+const rowSizes = (it) => `(max-width: 700px) 100vw, ${Math.round(it.style['--wd'] * 88)}vw`
+
+// Fetch the first photos of someone's page ahead of time, the same compressed sizes the page will ask for,
+// so pointing at their name shows them straight away.
+const warmed = new Set()
+function warmPerson(x, photos) {
+  if (!x || warmed.has(x.id)) return
+  warmed.add(x.id)
+  const rows = resolveRows(autoRows(x.photos, x.id)).slice(0, 2)
+  for (const it of rows.flatMap((r) => r.items)) {
+    const p = photos[it.photo]
+    if (!p) continue
+    const im = new Image()
+    im.sizes = rowSizes(it)
+    im.srcset = srcSetOf(p)
+  }
+}
+
 function Img({p, sizes = '50vw', className, cover, eager}) {
   const [ready, setReady] = useState(false)
   if (!p) return null
-  const max = Math.max(p.w || 0, 480)
-  const set = WIDTHS.filter((w) => w <= max * 1.05)
   return (
     <img
       className={`${className || ''}${ready ? ' ready' : ''}`}
       src={sized(p.src, 1200)}
-      srcSet={(set.length ? set : [480]).map((w) => `${sized(p.src, w)} ${w}w`).join(', ')}
+      srcSet={srcSetOf(p)}
       sizes={sizes}
       width={p.w}
       height={p.h}
@@ -243,7 +264,7 @@ function Rows({rows, photos, onOpen}) {
             if (!p) return null
             return (
               <button key={it.photo + i} className="ph" style={it.style} onClick={() => onOpen(i)} aria-label={`Open ${p.alt}`}>
-                <Img p={p} eager={ri < 2} sizes={`(max-width: 700px) 100vw, ${Math.round(it.style['--wd'] * 88)}vw`} />
+                <Img p={p} eager={ri < 2} sizes={rowSizes(it)} />
               </button>
             )
           })}
@@ -746,7 +767,13 @@ export default function Site({site, ohp, initial = null}) {
             letters
             onPick={(slug) => go({section: 'people', item: slug})}
             // On a computer, pointing at a name shows their page (the address follows, without filling up Back).
-            onHover={(slug) => canHover() && innerWidth > 900 && slug !== route.item && go({section: 'people', item: slug}, 'replace')}
+            onHover={(slug) => {
+              if (!canHover() || innerWidth <= 900) return
+              // Get the names just above and below ready too, since the mouse is probably heading there.
+              const at = people.findIndex((x) => x.slug === slug)
+              for (const d of [1, -1, 2, -2]) warmPerson(people[at + d], photos)
+              if (slug !== route.item) go({section: 'people', item: slug}, 'replace')
+            }}
             rows={personRows}
             photos={photos}
             onOpen={personRows ? open(personRows) : null}
