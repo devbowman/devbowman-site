@@ -41,16 +41,37 @@ function Arrow() {
 
 const sized = (src, w) => `${src}${src.includes('?') ? '&' : '?'}w=${w}`
 
+const srcSetOf = (p) => {
+  const max = Math.max(p.w || 0, 480)
+  const set = WIDTHS.filter((w) => w <= max * 1.05)
+  return (set.length ? set : [480]).map((w) => `${sized(p.src, w)} ${w}w`).join(', ')
+}
+const rowSizes = (it) => `(max-width: 700px) 100vw, ${Math.round(it.style['--wd'] * 88)}vw`
+
+// Fetch the first photos of someone's page ahead of time, the same compressed sizes the page will ask for,
+// so pointing at their name shows them straight away.
+const warmed = new Set()
+function warmPerson(x, photos) {
+  if (!x || warmed.has(x.id)) return
+  warmed.add(x.id)
+  const rows = resolveRows(autoRows(x.photos, x.id)).slice(0, 2)
+  for (const it of rows.flatMap((r) => r.items)) {
+    const p = photos[it.photo]
+    if (!p) continue
+    const im = new Image()
+    im.sizes = rowSizes(it)
+    im.srcset = srcSetOf(p)
+  }
+}
+
 function Img({p, sizes = '50vw', className, cover, eager}) {
   const [ready, setReady] = useState(false)
   if (!p) return null
-  const max = Math.max(p.w || 0, 480)
-  const set = WIDTHS.filter((w) => w <= max * 1.05)
   return (
     <img
       className={`${className || ''}${ready ? ' ready' : ''}`}
       src={sized(p.src, 1200)}
-      srcSet={(set.length ? set : [480]).map((w) => `${sized(p.src, w)} ${w}w`).join(', ')}
+      srcSet={srcSetOf(p)}
       sizes={sizes}
       width={p.w}
       height={p.h}
@@ -243,7 +264,7 @@ function Rows({rows, photos, onOpen}) {
             if (!p) return null
             return (
               <button key={it.photo + i} className="ph" style={it.style} onClick={() => onOpen(i)} aria-label={`Open ${p.alt}`}>
-                <Img p={p} eager={ri < 2} sizes={`(max-width: 700px) 100vw, ${Math.round(it.style['--wd'] * 88)}vw`} />
+                <Img p={p} eager={ri < 2} sizes={rowSizes(it)} />
               </button>
             )
           })}
@@ -255,22 +276,50 @@ function Rows({rows, photos, onOpen}) {
 const keysOf = (rows) => rows.flatMap((r) => r.items.map((it) => it.photo))
 
 function Cards({items, onPick}) {
+  // On a computer, quietly load the hover photos as soon as the grid shows, so the first flip is instant.
+  useEffect(() => {
+    if (!canHover()) return
+    const all = items.flatMap((x) => x.flips || [])
+    if (!all.length) return
+    const idle = window.requestIdleCallback || ((f) => setTimeout(f, 300))
+    const id = idle(() => all.forEach((p) => (new Image().src = sized(p.src, FLIP_W))))
+    return () => (window.cancelIdleCallback || clearTimeout)(id)
+  }, [items])
   return (
     <div className="cards">
       {items.map((x) => (
-        <button key={x.id} className="card item" style={{'--c': x.color}} onClick={() => onPick(x.slug)}>
-          <span className="ph">
-            <Img p={x.cover} cover sizes="(max-width: 700px) 50vw, 25vw" />
-          </span>
-          <span>{x.title || x.name}</span>
-        </button>
+        <Card key={x.id} x={x} onPick={onPick} />
       ))}
     </div>
   )
 }
 
+// A cover that, on a computer, flips through 5 of its photos as the mouse moves across it
+// (each spot always shows the same photo, so moving back goes back). Off it, the cover again.
+const FLIP_W = 640 // sharp at card size on a retina screen, ~50 KB each
+const canHover = () => typeof matchMedia !== 'undefined' && matchMedia('(hover: hover) and (pointer: fine)').matches
+function Card({x, onPick}) {
+  const [i, setI] = useState(null)
+  const flips = x.flips || []
+  const onMove = (e) => {
+    if (flips.length < 2 || !canHover()) return
+    const r = e.currentTarget.getBoundingClientRect()
+    setI(Math.min(flips.length - 1, Math.max(0, Math.floor(((e.clientX - r.left) / r.width) * flips.length))))
+  }
+  const flip = i != null ? flips[i] : null
+  return (
+    <button className="card item" style={{'--c': x.color}} onClick={() => onPick(x.slug)}>
+      <span className="ph" onMouseMove={onMove} onMouseLeave={() => setI(null)}>
+        <Img p={x.cover} cover sizes="(max-width: 700px) 50vw, 25vw" />
+        {flip && <img className="flip" src={sized(flip.src, FLIP_W)} alt="" aria-hidden="true" />}
+      </span>
+      <span>{x.title || x.name}</span>
+    </button>
+  )
+}
+
 // A list down the left (A–Z for people), the chosen one's photos on the right.
-function IndexView({items, current, chosen, onPick, letters, rows, photos, onOpen, intro}) {
+function IndexView({items, current, chosen, onPick, onHover, letters, rows, photos, onOpen, intro}) {
   const groups = useMemo(() => {
     if (!letters) return [{letter: '', items}]
     const g = []
@@ -296,6 +345,7 @@ function IndexView({items, current, chosen, onPick, letters, rows, photos, onOpe
                     style={{'--c': x.color, color: current?.id === x.id ? x.color : undefined}}
                     aria-current={current?.id === x.id ? 'true' : undefined}
                     onClick={() => onPick(x.slug)}
+                    onMouseEnter={onHover ? () => onHover(x.slug) : undefined}
                   >
                     {x.name || x.title}
                   </button>
@@ -577,7 +627,7 @@ export default function Site({site, ohp, initial = null}) {
     }
     if (push) {
       const url = '/' + toHash(r)
-      if (url !== location.pathname + location.hash) history.pushState(null, '', url)
+      if (url !== location.pathname + location.hash) history[push === 'replace' ? 'replaceState' : 'pushState'](null, '', url)
     }
     routeRef.current = r
     setRoute(r)
@@ -696,6 +746,18 @@ export default function Site({site, ohp, initial = null}) {
     return () => ro.disconnect()
   }, [])
 
+  // Hover flips for each Select: 5 photos spread across the whole Select (start, ¼, ½, ¾, end), never the cover itself.
+  const selectCards = useMemo(
+    () =>
+      collections.map((c) => {
+        const same = (p) => c.cover && (p.key === c.cover.key || (p.asset && p.asset === c.cover.asset) || (p.same && p.same === c.cover.same))
+        const pool = c.photos.map((k) => photos[k]).filter((p) => p && !same(p))
+        const at = pool.length <= 5 ? pool.map((_, i) => i) : [0, 0.25, 0.5, 0.75, 1].map((t) => Math.round(t * (pool.length - 1)))
+        return {...c, flips: [...new Set(at)].map((i) => pool[i])}
+      }),
+    [collections, photos],
+  )
+
   const nav = (s) => go({section: s})
 
   let view = null
@@ -714,6 +776,14 @@ export default function Site({site, ohp, initial = null}) {
             chosen={!!person}
             letters
             onPick={(slug) => go({section: 'people', item: slug})}
+            // On a computer, pointing at a name shows their page (the address follows, without filling up Back).
+            onHover={(slug) => {
+              if (!canHover() || innerWidth <= 900) return
+              // Get the names just above and below ready too, since the mouse is probably heading there.
+              const at = people.findIndex((x) => x.slug === slug)
+              for (const d of [1, -1, 2, -2]) warmPerson(people[at + d], photos)
+              if (slug !== route.item) go({section: 'people', item: slug}, 'replace')
+            }}
             rows={personRows}
             photos={photos}
             onOpen={personRows ? open(personRows) : null}
@@ -726,7 +796,10 @@ export default function Site({site, ohp, initial = null}) {
       <>
         <Bar title="Selects" mode={mode} setMode={setMode} back={collection ? () => go({section: 'selects'}) : null} />
         {mode === 'grid' ? (
-          <Cards items={collections} onPick={(slug) => go({section: 'selects', item: slug})} />
+          <Cards
+            items={selectCards}
+            onPick={(slug) => go({section: 'selects', item: slug})}
+          />
         ) : (
           <IndexView
             items={collections}
