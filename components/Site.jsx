@@ -30,6 +30,15 @@ function toHash(r) {
 }
 
 // ---------- pieces ----------
+// A drawn ↗, since phones swap the text arrow for an emoji.
+function Arrow() {
+  return (
+    <svg className="arrow" viewBox="0 0 10 10" width="0.62em" height="0.62em" aria-hidden="true">
+      <path d="M2 8 8 2M3.2 2H8v4.8" fill="none" stroke="currentColor" strokeWidth="1.1" strokeLinecap="square" />
+    </svg>
+  )
+}
+
 const sized = (src, w) => `${src}${src.includes('?') ? '&' : '?'}w=${w}`
 
 function Img({p, sizes = '50vw', className, cover, eager}) {
@@ -447,8 +456,8 @@ function Lightbox({keys, i, photos, people, step, close}) {
       <p className="lb-cap">
         {(names.join(', ') || p.project || '') + (names.length && p.credit ? ` for ${p.credit}` : '')}
         {p.link && (
-          <a className="lb-link" href={p.link} target="_blank" rel="noopener">
-            ↗
+          <a className="lb-link" href={p.link} target="_blank" rel="noopener" aria-label="Open the story">
+            <Arrow />
           </a>
         )}
       </p>
@@ -489,7 +498,9 @@ function Covers({projects}) {
           </span>
           <span className="cover-label">
             <span className="cover-name">{p.short}</span>
-            <span className="cover-title">{p.title} ↗</span>
+            <span className="cover-title">
+              {p.title} <Arrow />
+            </span>
           </span>
         </a>
       ))}
@@ -759,7 +770,8 @@ export default function Site({site, ohp, initial = null}) {
             {ohp.length ? (
               <>
                 <a className="ohp-intro" href="https://www.onehour.photo" target="_blank" rel="noopener">
-                  <span>{site.ohpIntro || 'My weekly Substack featuring portraits and interviews, all shot on film.'} ↗</span>
+                  <span>{site.ohpIntro || 'My weekly Substack featuring portraits and interviews, all shot on film.'} <Arrow />
+                  </span>
                 </a>
                 <Covers projects={ohp} />
               </>
