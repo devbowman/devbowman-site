@@ -2,8 +2,8 @@ import {useCallback, useEffect, useMemo, useState} from 'react'
 import {Box, Button, Card, Checkbox, Flex, Stack, Text} from '@sanity/ui'
 import {useClient, useFormValue} from 'sanity'
 
-const QUERY = `*[_type == "project" && !(_id in path("drafts.**")) && references($tag)] | order(coalesce(orderRank, "") asc){
-  _id, title, "imgs": images[$tag in tags[]._ref]{_key, "ref": asset._ref}
+const QUERY = `*[_type in ["project", "person"] && !(_id in path("drafts.**")) && references($tag)] | order(_type desc, coalesce(orderRank, name, "") asc){
+  _id, "title": coalesce(title, name), "imgs": images[$tag in tags[]._ref]{_key, "ref": asset._ref}
 }`
 
 // On a tag's page: every published photo with this tag, with bulk "remove tag".
@@ -26,7 +26,7 @@ export function TaggedPhotos() {
 
   useEffect(() => {
     load()
-    const sub = client.listen(`*[_type == "project"]`, {}, {visibility: 'query'}).subscribe(() => setTimeout(load, 600))
+    const sub = client.listen(`*[_type in ["project", "person"]]`, {}, {visibility: 'query'}).subscribe(() => setTimeout(load, 600))
     return () => sub.unsubscribe()
   }, [client, load])
 

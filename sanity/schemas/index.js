@@ -18,7 +18,7 @@ export const project = defineType({
       name: 'title',
       title: 'Title',
       type: 'string',
-      description: 'A project, e.g. "Kara Young for Interview Magazine". Selects (Editorial, Events, Bridal, Portraits) are made from the photos in Shoots. Only you see this name. Photos of just one person that aren’t a project go in the People index instead.',
+      description: 'A project, e.g. "Kara Young for Interview Magazine". Only you see this name. Photos of just one person that aren’t a project go in the People index instead (they can still be tagged with Selects there).',
       validation: (r) => r.required(),
     }),
     defineField({
@@ -319,13 +319,21 @@ export const person = defineType({
       title: 'Photos',
       type: 'array',
       description:
-        'Photos of this person. Drag several in at once; drag to reorder. Photos from Shoots where they’re tagged show on their page too, after these.',
+        'Photos of this person. Drag several in at once; drag to reorder. Tag any with Selects (e.g. Portraits) to show them there too. Photos from Shoots where they’re tagged show on their page as well, after these.',
+      components: {input: ImagesWithBulkTags},
       options: {layout: 'grid'},
       of: [
         defineArrayMember({
           type: 'image',
           options: {hotspot: true},
           fields: [
+            defineField({
+              name: 'tags',
+              type: 'array',
+              title: 'Selects',
+              description: 'Optional. Which Selects this photo also shows up in, e.g. Portraits.',
+              of: [defineArrayMember({type: 'reference', to: [{type: 'category'}]})],
+            }),
             defineField({
               name: 'credit',
               title: 'For',
