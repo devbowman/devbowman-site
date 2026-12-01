@@ -9,7 +9,11 @@ export const structure = (S, context) =>
         .id('siteSettings')
         .child(S.document().schemaType('siteSettings').documentId('siteSettings').title('Site settings')),
       S.divider(),
-      orderableDocumentListDeskItem({type: 'project', title: 'Shoots', S, context}),
+      // Shoots A to Z (their order doesn't show anywhere on the site).
+      S.listItem()
+        .title('Shoots')
+        .schemaType('project')
+        .child(S.documentTypeList('project').title('Shoots').defaultOrdering([{field: 'title', direction: 'asc'}])),
       orderableDocumentListDeskItem({type: 'category', title: 'Selects', S, context}),
       S.documentTypeListItem('person').title('People index'),
       orderableDocumentListDeskItem({type: 'ohpCover', title: 'ONE HOUR PHOTO features', S, context}),

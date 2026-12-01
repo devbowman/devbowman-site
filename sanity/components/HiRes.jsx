@@ -9,7 +9,7 @@ import {useClient} from 'sanity'
 const LIMIT = 2000
 
 // Shoots first, then people in the People index.
-const QUERY = `*[_type in ["project", "person"] && !(_id in path("drafts.**"))] | order(_type desc, coalesce(orderRank, name, "") asc){
+const QUERY = `*[_type in ["project", "person"] && !(_id in path("drafts.**"))] | order(_type desc, lower(coalesce(title, name, "")) asc){
   _id, _type, "title": coalesce(title, name), "imgs": coalesce(images, [])[defined(asset)]{_key, "ref": asset._ref}
 }`
 

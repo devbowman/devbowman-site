@@ -13,7 +13,7 @@ export const project = defineType({
   name: 'project',
   title: 'Shoot',
   type: 'document',
-  orderings: [orderRankOrdering],
+  orderings: [{title: 'A to Z', name: 'titleAsc', by: [{field: 'title', direction: 'asc'}]}],
   fields: [
     orderRankField({type: 'project', newItemPosition: 'before'}),
     defineField({
