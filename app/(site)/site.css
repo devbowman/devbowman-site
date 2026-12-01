@@ -176,6 +176,7 @@ img { max-width: 100%; }
 .site .lb-img.go-prev { cursor: w-resize; }
 .site .lb-img.go-next { cursor: e-resize; }
 .site .lb-img.go-link { cursor: pointer; }
+.site .lb-img.go-close { cursor: zoom-out; }
 .arrow { display: inline-block; vertical-align: 0.05em; }
 .lb-link { color: inherit; text-decoration: none; }
 .lb-link .arrow { margin-left: 0.15em; }
