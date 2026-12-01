@@ -287,7 +287,8 @@ export const category = defineType({
       name: 'color',
       title: 'Color',
       type: 'string',
-      description: 'Optional. The name turns this color on hover, e.g. #5A61FD.',
+      description: 'The name turns this color on hover. Leave empty and the site picks one from the palette.',
+      components: {input: PaletteColorInput},
       validation: (r) => r.regex(/^#[0-9a-fA-F]{6}$/, {name: 'hex color'}),
     }),
     defineField({
