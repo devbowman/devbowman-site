@@ -1,7 +1,7 @@
 # Every Studio address is served by the one Studio page.
 /studio/*  /studio  200
-# Old tag addresses from the previous design.
-/bridal  /weddings  301
-/events  /parties  301
+# Selects that were briefly renamed point back to their names.
+/weddings  /bridal  301
+/parties  /events  301
 /all  /  301
 /collections  /selects  301
