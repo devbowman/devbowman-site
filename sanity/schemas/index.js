@@ -54,6 +54,12 @@ export const project = defineType({
               type: 'string',
               hidden: true, // no longer shown on the site; kept so old notes aren't lost
             }),
+            defineField({
+              name: 'link',
+              title: 'Link',
+              type: 'url',
+              description: 'Optional. Clicking the middle of this photo opens it (e.g. the article). Leave empty to use the shoot’s Link.',
+            }),
             defineField({name: 'alt', title: 'Description (for screen readers)', type: 'string'}),
           ],
         }),
@@ -72,7 +78,7 @@ export const project = defineType({
       name: 'link',
       title: 'Link',
       type: 'url',
-      description: 'Optional: the published story or campaign.',
+      description: 'Optional: the published story or campaign. Clicking the middle of any photo in this shoot opens it.',
     }),
   ],
   preview: {
@@ -332,6 +338,12 @@ export const person = defineType({
               type: 'array',
               description: 'Optional. Anyone else in it; the photo shows on their page too.',
               of: [defineArrayMember({type: 'reference', to: [{type: 'person'}]})],
+            }),
+            defineField({
+              name: 'link',
+              title: 'Link',
+              type: 'url',
+              description: 'Optional. Clicking the middle of this photo opens it, e.g. the article or the ONE HOUR PHOTO post.',
             }),
             defineField({name: 'caption', type: 'string', hidden: true}),
             defineField({name: 'alt', title: 'Description (for screen readers)', type: 'string'}),

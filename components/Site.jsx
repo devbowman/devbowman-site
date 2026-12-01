@@ -381,9 +381,24 @@ function About({about}) {
 function Lightbox({keys, i, photos, people, step, close}) {
   const p = photos[keys[i]]
   const touch = useRef(null)
+  const img = useRef(null)
+  const [zone, setZone] = useState('next')
   if (!p) return null
   const names = p.people.map((id) => people.find((x) => x.id === id)?.name).filter(Boolean)
   const next = photos[keys[(i + 1) % keys.length]]
+  // On the photo: the left half goes back, the right half goes forward,
+  // and when the photo has a link, the middle third opens it.
+  const zoneOf = (x) => {
+    const r = img.current?.getBoundingClientRect()
+    if (!r) return 'next'
+    if (p.link && x > r.left + r.width / 3 && x < r.right - r.width / 3) return 'link'
+    return x < r.left + r.width / 2 ? 'prev' : 'next'
+  }
+  const onImage = (e) => {
+    const z = zoneOf(e.clientX)
+    if (z === 'link') window.open(p.link, '_blank', 'noopener')
+    else step(z === 'prev' ? -1 : 1)
+  }
   return (
     <div
       className="lightbox"
@@ -399,7 +414,10 @@ function Lightbox({keys, i, photos, people, step, close}) {
         if (!s) return
         const t = e.changedTouches[0]
         const dx = t.clientX - s.x
-        if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(t.clientY - s.y)) step(dx < 0 ? 1 : -1)
+        if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(t.clientY - s.y)) {
+          e.preventDefault() // a swipe, not a tap
+          step(dx < 0 ? 1 : -1)
+        }
       }}
     >
       <div className="lb-nav">
@@ -417,12 +435,22 @@ function Lightbox({keys, i, photos, people, step, close}) {
           Close
         </button>
       </div>
-      <button className="lb-img" onClick={() => step(1)} aria-label="Next photo">
-        <img key={p.key} src={sized(p.src, 2200)} alt={p.alt} />
+      <button
+        className={`lb-img go-${zone}`}
+        onClick={onImage}
+        onMouseMove={(e) => setZone(zoneOf(e.clientX))}
+        aria-label={p.link ? 'Previous or next photo; the middle opens the link' : 'Previous or next photo'}
+      >
+        <img ref={img} key={p.key} src={sized(p.src, 2200)} alt={p.alt} />
       </button>
       {next && next !== p && <link rel="preload" as="image" href={sized(next.src, 2200)} />}
       <p className="lb-cap">
         {(names.join(', ') || p.project || '') + (names.length && p.credit ? ` for ${p.credit}` : '')}
+        {p.link && (
+          <a className="lb-link" href={p.link} target="_blank" rel="noopener">
+            ↗
+          </a>
+        )}
       </p>
     </div>
   )
