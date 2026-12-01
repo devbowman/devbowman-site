@@ -176,8 +176,11 @@ img { max-width: 100%; }
 .site .lb-img.go-prev { cursor: w-resize; }
 .site .lb-img.go-next { cursor: e-resize; }
 .site .lb-img.go-link { cursor: pointer; }
+.site .lb-img.go-close { cursor: zoom-out; }
 .arrow { display: inline-block; vertical-align: 0.05em; }
-.lb-link { margin-left: 0.4em; color: var(--link); text-decoration: none; }
+.lb-link { color: inherit; text-decoration: none; }
+.lb-link .arrow { margin-left: 0.15em; }
+@media (hover: hover) { .lb-link:hover { color: var(--link); } }
 .lb-img img { display: block; max-width: 100%; max-height: 100%; object-fit: contain; animation: fadein 0.35s ease; }
 @keyframes fadein { from { opacity: 0; } }
 .lb-cap { position: absolute; left: var(--pad); bottom: 20px; right: var(--pad); }
@@ -195,6 +198,8 @@ img { max-width: 100%; }
   .index { position: static; width: 100%; max-height: none; overflow: visible; padding-bottom: 40px; }
   .split.has-item .index { display: none; }
   .split:not(.has-item) .photos { display: none; }
+  /* The open person's page fills the screen, so the empty space around and below the photos can be tapped to go back. */
+  .split.has-item .photos { min-height: calc(100svh - var(--band, 0px) - var(--sideh, 54px) - 50px); }
   .site .bar .back { display: inline; }
   .letter { top: calc(var(--sideh, 54px) + 46px); }
 }

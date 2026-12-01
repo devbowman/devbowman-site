@@ -395,17 +395,21 @@ function Lightbox({keys, i, photos, people, step, close}) {
   if (!p) return null
   const names = p.people.map((id) => people.find((x) => x.id === id)?.name).filter(Boolean)
   const next = photos[keys[(i + 1) % keys.length]]
+  const caption = (names.join(', ') || p.project || '') + (names.length && p.credit ? ` for ${p.credit}` : '')
   // On the photo: the left half goes back, the right half goes forward,
   // and when the photo has a link, the middle third opens it.
-  const zoneOf = (x) => {
+  // Anywhere off the photo closes it, back to where you were.
+  const zoneOf = (x, y) => {
     const r = img.current?.getBoundingClientRect()
     if (!r) return 'next'
+    if (x < r.left || x > r.right || y < r.top || y > r.bottom) return 'close'
     if (p.link && x > r.left + r.width / 3 && x < r.right - r.width / 3) return 'link'
     return x < r.left + r.width / 2 ? 'prev' : 'next'
   }
   const onImage = (e) => {
-    const z = zoneOf(e.clientX)
-    if (z === 'link') window.open(p.link, '_blank', 'noopener')
+    const z = zoneOf(e.clientX, e.clientY)
+    if (z === 'close') close()
+    else if (z === 'link') window.open(p.link, '_blank', 'noopener')
     else step(z === 'prev' ? -1 : 1)
   }
   return (
@@ -447,18 +451,19 @@ function Lightbox({keys, i, photos, people, step, close}) {
       <button
         className={`lb-img go-${zone}`}
         onClick={onImage}
-        onMouseMove={(e) => setZone(zoneOf(e.clientX))}
+        onMouseMove={(e) => setZone(zoneOf(e.clientX, e.clientY))}
         aria-label={p.link ? 'Previous or next photo; the middle opens the link' : 'Previous or next photo'}
       >
         <img ref={img} key={p.key} src={sized(p.src, 2200)} alt={p.alt} />
       </button>
       {next && next !== p && <link rel="preload" as="image" href={sized(next.src, 2200)} />}
       <p className="lb-cap">
-        {(names.join(', ') || p.project || '') + (names.length && p.credit ? ` for ${p.credit}` : '')}
-        {p.link && (
-          <a className="lb-link" href={p.link} target="_blank" rel="noopener" aria-label="Open the story">
-            <Arrow />
+        {p.link ? (
+          <a className="lb-link" href={p.link} target="_blank" rel="noopener">
+            {caption} <Arrow />
           </a>
+        ) : (
+          caption
         )}
       </p>
     </div>
@@ -761,7 +766,19 @@ export default function Site({site, ohp, initial = null}) {
         onTouchEnd={onTouchEnd}
         onTouchCancel={onTouchEnd}
       >
-        <section className={`panel dev-panel${box ? ' locked' : ''}`} aria-label="Dev Bowman" ref={scroller}>
+        <section
+          className={`panel dev-panel${box ? ' locked' : ''}`}
+          aria-label="Dev Bowman"
+          ref={scroller}
+          // On a phone, with one person (or Select) open, tapping anywhere that isn't a photo,
+          // a link or the menu goes back to the list.
+          onClick={(e) => {
+            if (!route.item || !['people', 'selects'].includes(route.section)) return
+            if (!window.matchMedia('(max-width: 900px)').matches) return
+            if (e.target.closest('.ph, a, button, input, .side, .bar, .lightbox')) return
+            go({section: route.section})
+          }}
+        >
           <div className="shell">
             <aside className="side" ref={side}>
               <span className="nav-row">

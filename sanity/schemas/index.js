@@ -7,6 +7,7 @@ import {ImagesWithBulkTags} from '../components/ImagesWithBulkTags'
 import {TaggedPhotos} from '../components/TaggedPhotos'
 import {LibraryImageInput} from '../components/LibraryImageInput'
 import {PaletteColorInput} from '../components/PaletteColorInput'
+import {PersonPhotosInput} from '../components/PersonPhotosInput'
 
 export const project = defineType({
   name: 'project',
@@ -333,12 +334,26 @@ export const person = defineType({
       validation: (r) => r.regex(/^#[0-9a-fA-F]{6}$/, {name: 'hex color'}),
     }),
     defineField({
+      name: 'credit',
+      title: 'For',
+      type: 'string',
+      description:
+        'Optional. Who their photos here were for, e.g. "ONE HOUR PHOTO". Shows as "Tefi Pessoa for ONE HOUR PHOTO" when a photo is opened. A photo can say otherwise in its own For box.',
+    }),
+    defineField({
+      name: 'link',
+      title: 'Link',
+      type: 'url',
+      description:
+        'Optional. Their feature, e.g. the ONE HOUR PHOTO post. Clicking the middle of any of their photos (or the name under it) opens it. A photo can have its own Link instead.',
+    }),
+    defineField({
       name: 'images',
       title: 'Photos',
       type: 'array',
       description:
         'Photos of this person. Drag several in at once; drag to reorder. Tag any with Selects (e.g. Portraits) to show them there too. Photos from Shoots where they’re tagged show on their page as well, after these.',
-      components: {input: ImagesWithBulkTags},
+      components: {input: PersonPhotosInput},
       options: {layout: 'grid'},
       of: [
         defineArrayMember({
@@ -356,7 +371,7 @@ export const person = defineType({
               name: 'credit',
               title: 'For',
               type: 'string',
-              description: 'Optional. Who it was for, e.g. "Interview Magazine". Shows as "Ashley Gill for Interview Magazine" when the photo is opened.',
+              description: 'Optional. Who this photo was for, if different from the person’s For above, e.g. "Interview Magazine".',
             }),
             defineField({
               name: 'people',
@@ -369,7 +384,7 @@ export const person = defineType({
               name: 'link',
               title: 'Link',
               type: 'url',
-              description: 'Optional. Clicking the middle of this photo opens it, e.g. the article or the ONE HOUR PHOTO post.',
+              description: 'Optional. Only if this photo should open something other than the person’s Link above.',
             }),
             defineField({name: 'caption', type: 'string', hidden: true}),
             defineField({name: 'alt', title: 'Description (for screen readers)', type: 'string'}),
