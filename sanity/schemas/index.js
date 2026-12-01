@@ -393,6 +393,14 @@ export const person = defineType({
       ],
     }),
     defineField({
+      name: 'ohpPost',
+      title: 'ONE HOUR PHOTO post',
+      type: 'string',
+      readOnly: true,
+      hidden: ({value}) => !value,
+      description: 'Added automatically from this ONE HOUR PHOTO post.',
+    }),
+    defineField({
       name: 'hidden',
       title: 'Leave out of the People index',
       type: 'boolean',

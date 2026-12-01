@@ -1,0 +1,28 @@
+# Adds everyone featured on ONE HOUR PHOTO to the People index (as drafts to publish in the Studio).
+# See scripts/ohp-people.mjs. Needs the repository secret SANITY_WRITE_TOKEN (a Sanity API token with Editor rights).
+name: ONE HOUR PHOTO → People index
+on:
+  schedule:
+    - cron: '7 22 * * 5' # Fridays around 5pm New York (6pm in summer; GitHub's clock is UTC)
+  push: # a dry run whenever the importer itself changes on the preview branch
+    branches: [ryan-design]
+    paths: [scripts/ohp-people.mjs, .github/workflows/ohp-people.yml]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Only list who would be added'
+        type: boolean
+        default: false
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts
+      - run: node scripts/ohp-people.mjs
+        env:
+          SANITY_WRITE_TOKEN: ${{ secrets.SANITY_WRITE_TOKEN }}
+          DRY_RUN: ${{ (github.event_name == 'push' || inputs.dry_run) && '1' || '0' }}
