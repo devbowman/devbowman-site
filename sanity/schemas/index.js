@@ -289,6 +289,8 @@ export const category = defineType({
   type: 'document',
   orderings: [orderRankOrdering],
   fields: [
+    // The photo order on the site, set by dragging photos on this page (see TaggedPhotos).
+    defineField({name: 'photoOrder', type: 'array', of: [{type: 'string'}], hidden: true}),
     orderRankField({type: 'category', newItemPosition: 'after'}),
     defineField({name: 'title', title: 'Name', type: 'string', validation: (r) => r.required()}),
     defineField({
@@ -318,7 +320,7 @@ export const category = defineType({
       name: 'photos',
       title: 'Photos with this tag',
       type: 'string',
-      description: 'Select photos to take this tag off them. Changes go live right away.',
+      description: 'Drag to set the order on the site; tick photos to take them out of this Select. Changes go live right away.',
       readOnly: true,
       components: {input: TaggedPhotos},
     }),
