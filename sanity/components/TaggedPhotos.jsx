@@ -3,7 +3,7 @@ import {Box, Button, Card, Checkbox, Flex, Stack, Text} from '@sanity/ui'
 import {useClient, useFormValue} from 'sanity'
 import {PhotoPicker} from './PhotoPicker'
 
-const QUERY = `*[_type in ["project", "person"] && !(_id in path("drafts.**")) && references($tag)] | order(_type desc, coalesce(orderRank, name, "") asc){
+const QUERY = `*[_type in ["project", "person"] && !(_id in path("drafts.**")) && references($tag)] | order(_type desc, lower(coalesce(title, name, "")) asc){
   _id, "title": coalesce(title, name), "imgs": images[$tag in tags[]._ref]{_key, "ref": asset._ref}
 }`
 
@@ -57,7 +57,7 @@ export function TaggedPhotos() {
   useEffect(() => {
     if (!adding) return
     client
-      .fetch(`*[_type in ["project", "person"] && !(_id in path("drafts.**"))] | order(_type desc, coalesce(orderRank, name, "") asc){_id, "title": coalesce(title, name), _type}`)
+      .fetch(`*[_type in ["project", "person"] && !(_id in path("drafts.**"))] | order(_type desc, lower(coalesce(title, name, "")) asc){_id, "title": coalesce(title, name), _type}`)
       .then(setHomes)
       .catch(() => {})
   }, [adding, client])

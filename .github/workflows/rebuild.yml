@@ -1,4 +1,6 @@
-# Rebuilds the site every few hours so new ONE HOUR PHOTO posts show up.
+# Rebuilds the site every few hours so new ONE HOUR PHOTO posts show up on the slider side.
+# Only while the Dev Bowman / ONE HOUR PHOTO slider is switched on in Site settings;
+# while it's hidden, the Friday ONE HOUR PHOTO import (ohp-people.yml) rebuilds once a week instead.
 # Needs the repository secret CF_DEPLOY_HOOK (the Cloudflare Pages deploy hook URL).
 name: Scheduled rebuild
 on:
@@ -9,7 +11,15 @@ jobs:
   rebuild:
     runs-on: ubuntu-latest
     steps:
+      - name: Is the ONE HOUR PHOTO slider showing?
+        id: slider
+        run: |
+          q='*[_id=="siteSettings"][0].showOhpSwitch'
+          v=$(curl -fsS -G "https://tf3i75mr.apicdn.sanity.io/v2025-10-01/data/query/production" --data-urlencode "query=$q" | jq -r '.result')
+          echo "Slider showing: $v"
+          echo "showing=$([ "$v" = "true" ] && echo yes || echo no)" >> "$GITHUB_OUTPUT"
       - name: Ask Cloudflare Pages to rebuild
+        if: steps.slider.outputs.showing == 'yes' || github.event_name == 'workflow_dispatch'
         env:
           HOOK: ${{ secrets.CF_DEPLOY_HOOK }}
         run: |

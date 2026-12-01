@@ -4,7 +4,7 @@ import {SearchIcon} from '@sanity/icons/Search'
 import {useClient} from 'sanity'
 
 // Every photo in every Shoot, then every person's own photos.
-const QUERY = `*[_type in ["project", "person"] && !(_id in path("drafts.**")) && count(images) > 0] | order(_type desc, coalesce(orderRank, name, "") asc){
+const QUERY = `*[_type in ["project", "person"] && !(_id in path("drafts.**")) && count(images) > 0] | order(_type desc, lower(coalesce(title, name, "")) asc){
   _id, _type, "title": coalesce(title, name),
   "imgs": images[defined(asset)]{_key, "ref": asset._ref, "people": people[]->name, "selects": tags[]->title, "tagIds": tags[]._ref, caption}
 }`
