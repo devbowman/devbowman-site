@@ -23,7 +23,7 @@ const client = createClient({
 
 // Post titles that don't start with the subject's name.
 const NAMES = {
-  'nothing-but-nico': 'Nico',
+  'nico-carney': 'Nico Carney',
   'the-army-the-navy-the-music': 'The Army, The Navy',
   'sarah-goddamn-squirm': 'Sarah Squirm',
   'nezza': 'NEZZA',
