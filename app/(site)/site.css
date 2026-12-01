@@ -38,7 +38,7 @@
   --accent: #fd3e95;
 }
 html, body, .site, .top, .bar, .side, .letter, .lightbox { transition: background-color 0.5s var(--ease), color 0.5s var(--ease); }
-@media (max-width: 700px) { :root { --fs: 17px; --pad: 14px; --gap: 12px; } }
+@media (max-width: 700px) { :root { --fs: 18px; --pad: 16px; --gap: 12px; } }
 
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: var(--paper); overscroll-behavior: none; }
@@ -117,7 +117,11 @@ img { max-width: 100%; }
 .row { display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); column-gap: var(--gap); align-items: start; }
 .row .ph { grid-column: var(--gd); align-self: var(--ad); }
 @media (max-width: 1100px) { .row { grid-template-columns: repeat(12, minmax(0, 1fr)); } .row .ph { grid-column: var(--gt); } }
-@media (max-width: 700px) { .row { grid-template-columns: repeat(6, minmax(0, 1fr)); } .row .ph { grid-column: var(--gm); align-self: var(--am); } }
+/* Phones (Ryan's phone layout): one photo per row, each its own size and position on 6 columns. */
+@media (max-width: 700px) {
+  .row { display: flex; flex-direction: column; row-gap: var(--gap); }
+  .row .ph { width: calc(var(--pw) * (100% + var(--gap)) - var(--gap)); margin-left: calc(var(--px) * (100% + var(--gap))); }
+}
 
 /* Sticky title bar on People index and Selects */
 .bar { position: sticky; top: 0; z-index: 5; background: var(--paper); display: flex; align-items: center; justify-content: space-between; padding: 20px 0; min-height: 15px; }
@@ -125,6 +129,8 @@ img { max-width: 100%; }
 .site .icon { width: 40px; height: 44px; display: flex; align-items: center; justify-content: center; text-align: center; opacity: 0.28; transition: opacity 0.2s; }
 .site .icon:hover, .site .icon[aria-pressed='true'] { opacity: 1; }
 .site .back { display: none; }
+.site .menu-btn { display: none; }
+.who { display: none; }
 
 /* Index: a list on the left, the chosen one's photos beside it */
 .split { display: flex; gap: var(--gap); align-items: flex-start; }
@@ -138,8 +144,9 @@ img { max-width: 100%; }
 .site .item { transition: color 0.2s; }
 /* Only the name itself responds to the mouse, not the empty space after it. */
 .site .index .item { display: inline-block; width: auto; max-width: 100%; padding: 6px 0; text-align: left; }
-/* On phones the whole row is the tap target. */
+/* On phones the whole row is the tap target, with Ryan's roomier spacing. */
 @media (max-width: 900px) { .site .index .item { display: block; width: 100%; } }
+@media (max-width: 700px) { .site .index .item { padding: 9px 0; } .letter { padding: 9px 0; } }
 .site .item:hover { color: var(--c); }
 .photos { flex-grow: 1; min-width: 0; animation: rise 0.5s var(--ease); }
 .photos .rows { padding-top: 20px; }
@@ -206,9 +213,23 @@ img { max-width: 100%; }
   .index { position: static; width: 100%; max-height: none; overflow: visible; padding-bottom: 40px; }
   .split.has-item .index { display: none; }
   .split:not(.has-item) .photos { display: none; }
+  /* The list alone: no name is "current" yet. */
+  .split:not(.has-item) .index .item { color: inherit !important; }
   /* The open person's page fills the screen, so the empty space around and below the photos can be tapped to go back. */
   .split.has-item .photos { min-height: calc(100svh - var(--band, 0px) - var(--sideh, 54px) - 50px); }
   .site .bar .back { display: inline; }
+  /* Ryan's Menu: the sections fold into a button; open, they fill the screen in big type. */
+  .site .menu-btn, .site .menu-btn:hover { display: inline-block; color: var(--ink); }
+  .nav { display: none; }
+  .side.open .nav {
+    display: flex; flex-direction: column; align-items: flex-start; gap: 0;
+    position: fixed; left: 0; right: 0; bottom: 0; top: calc(var(--band) + var(--sideh, 54px));
+    padding: 34px var(--pad); background: var(--paper); z-index: 7; font-size: 34px; line-height: 1.1;
+  }
+  .side.open .nav .nav-link { padding: 7px 0; }
+  /* On someone's page, their name in their color above the photos. */
+  .who { display: block; margin: 4px 0 0; font-size: inherit; font-weight: inherit; }
+  .who + .rows { padding-top: 8px; }
   .letter { top: calc(var(--sideh, 54px) + 46px); }
 }
 

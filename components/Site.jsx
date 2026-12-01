@@ -359,6 +359,11 @@ function IndexView({items, current, chosen, onPick, onHover, letters, rows, phot
         ))}
       </ul>
       <section className="photos" key={current?.id}>
+        {chosen && current && (
+          <h2 className="who" style={{color: current.color}}>
+            {current.name || current.title}
+          </h2>
+        )}
         {intro && <p className="intro">{intro}</p>}
         {rows && <Rows rows={rows} photos={photos} onOpen={onOpen} />}
       </section>
@@ -761,7 +766,20 @@ export default function Site({site, ohp, initial = null}) {
     [collections, photos],
   )
 
-  const nav = (s) => go({section: s})
+  // Phones and tablets: the sections sit behind a Menu button (Ryan's design).
+  const [menu, setMenu] = useState(false)
+  useEffect(() => setMenu(false), [route])
+  useEffect(() => {
+    if (!menu) return
+    const k = (e) => e.key === 'Escape' && setMenu(false)
+    addEventListener('keydown', k)
+    return () => removeEventListener('keydown', k)
+  }, [menu])
+
+  const nav = (s) => {
+    setMenu(false)
+    go({section: s})
+  }
 
   let view = null
   if (route.section === 'home') {
@@ -864,13 +882,16 @@ export default function Site({site, ohp, initial = null}) {
           }}
         >
           <div className="shell">
-            <aside className="side" ref={side}>
+            <aside className={`side${menu ? ' open' : ''}`} ref={side}>
               <span className="nav-row">
                 <button className="nav-link home-link" onClick={() => go({section: 'home'})} aria-label="Dev Bowman, home">
                   <Logo />
                 </button>
                 {route.section === 'home' && <PinkSwitch pink={pink} toggle={togglePink} />}
               </span>
+              <button className="nav-link menu-btn" aria-expanded={menu} onClick={() => setMenu((m) => !m)}>
+                {menu ? 'Close' : 'Menu'}
+              </button>
               <nav className="nav" aria-label="Main">
                 {SECTIONS.map((s) => (
                   <span className="nav-row" key={s}>
