@@ -15,7 +15,8 @@ export async function generateMetadata() {
     s = await client.fetch(`*[_id == "siteSettings"][0]{
       "favicon": favicon.asset->url,
       "share": shareImage{"url": asset->url, hotspot},
-      shareText
+      shareText,
+      shareTitle
     }`)
   } catch {}
   const url = s?.favicon
@@ -27,11 +28,12 @@ export async function generateMetadata() {
       }`
     : null
   const description = s?.shareText || base.description
+  const shareTitle = s?.shareTitle || 'Dev Bowman' // the bold line in link previews (all iMessage shows besides the picture)
   return {
     ...base,
     description,
-    openGraph: {...base.openGraph, description, ...(share ? {images: [{url: share, width: 1200, height: 630, alt: 'Dev Bowman'}]} : {})},
-    twitter: share ? {card: 'summary_large_image', images: [share]} : {card: 'summary'},
+    openGraph: {...base.openGraph, title: shareTitle, description, ...(share ? {images: [{url: share, width: 1200, height: 630, alt: 'Dev Bowman'}]} : {})},
+    twitter: share ? {card: 'summary_large_image', title: shareTitle, images: [share]} : {card: 'summary', title: shareTitle},
     icons: url
       ? {icon: [{url: sized(32), sizes: '32x32'}, {url: sized(192), sizes: '192x192'}], apple: sized(180)}
       : {icon: '/favicon.svg'},

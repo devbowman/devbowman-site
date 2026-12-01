@@ -144,10 +144,16 @@ export const siteSettings = defineType({
         'The picture shown when someone sends a link to dev.pictures (texts, Instagram DMs, Slack…). It’s cropped wide (1200 × 630); set the hotspot to keep the right part in frame. Apps cache previews, so changes can take a while to show up.',
     }),
     defineField({
+      name: 'shareTitle',
+      title: 'Sharing title',
+      type: 'string',
+      description: 'Optional. The bold title in link previews, e.g. "Dev Bowman Photography ✿". It’s the only text iMessage shows besides the picture. Leave empty for: "Dev Bowman".',
+    }),
+    defineField({
       name: 'shareText',
       title: 'Sharing line',
       type: 'string',
-      description: 'Optional. The line under the title in link previews. Leave empty for: "Dev Bowman, film photographer based in Brooklyn, and the creator of ONE HOUR PHOTO."',
+      description: 'Optional. The smaller line under the title in Slack, X and other apps (iMessage doesn’t show it). Leave empty for: "Dev Bowman, film photographer based in Brooklyn, and the creator of ONE HOUR PHOTO."',
     }),
     defineField({
       name: 'showOhpSwitch',
