@@ -39,6 +39,9 @@ function Arrow() {
   )
 }
 
+// "www.onehour.photo" typed without https:// would otherwise count as a page on dev.pictures.
+const fullUrl = (u = '') => (/^(https?:|mailto:|tel:|\/|#)/i.test(u) ? u : u ? `https://${u.replace(/^\/+/, '')}` : u)
+
 const sized = (src, w) => `${src}${src.includes('?') ? '&' : '?'}w=${w}`
 
 const srcSetOf = (p) => {
@@ -383,7 +386,7 @@ function Bio({blocks}) {
         {b.children?.map((c) => {
           const link = b.markDefs?.find((d) => c.marks?.includes(d._key) && d._type === 'link')
           return link ? (
-            <a key={c._key} className="inline" href={link.href} target="_blank" rel="noopener">
+            <a key={c._key} className="inline" href={fullUrl(link.href)} target="_blank" rel="noopener">
               {c.text}
             </a>
           ) : (
@@ -426,7 +429,7 @@ function About({about}) {
             <span aria-hidden="true">&nbsp;</span>
           )}
           {about.links.map((l) => (
-            <a key={l.url} className="inline" href={l.url} target="_blank" rel="noopener">
+            <a key={l.url} className="inline" href={fullUrl(l.url)} target="_blank" rel="noopener">
               {l.label}
             </a>
           ))}
