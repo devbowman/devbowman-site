@@ -179,15 +179,25 @@ export function HiRes() {
     load()
   }
 
-  // Take a photo off the site: out of every shoot, the home page, About and Select covers, then delete the file.
+  // Take photos off the site: out of every shoot, the home page, About and Select covers, then delete the files.
   // A shoot left with no photos is deleted too.
-  const [confirming, setConfirming] = useState(null)
-  const [removing, setRemoving] = useState(null)
-  const removePhoto = async (ref) => {
-    setConfirming(null)
-    setRemoving(ref)
+  const [selected, setSelected] = useState(() => new Set())
+  const [confirmBulk, setConfirmBulk] = useState(false)
+  const [removing, setRemoving] = useState(() => new Set())
+  const toggleSel = (ref) =>
+    setSelected((s0) => {
+      const n = new Set(s0)
+      n.has(ref) ? n.delete(ref) : n.add(ref)
+      return n
+    })
+  const removeMany = async (refs) => {
+    refs = [...new Set(refs)]
+    if (!refs.length) return
+    setConfirmBulk(false)
+    setRemoving(new Set(refs))
     try {
-      const uses = (o) => !!o && typeof o === 'object' && (o.asset?._ref === ref || o.image?.asset?._ref === ref)
+      const gone = new Set(refs)
+      const uses = (o) => !!o && typeof o === 'object' && (gone.has(o.asset?._ref) || gone.has(o.image?.asset?._ref))
       const clean = (o) => {
         if (Array.isArray(o)) {
           return o
@@ -200,20 +210,23 @@ export function HiRes() {
         for (const [k, v] of Object.entries(o)) if (!uses(v)) out[k] = clean(v)
         return out
       }
-      const docs = await client.fetch('*[references($r)]', {r: ref}, {perspective: 'raw'})
+      const docs = await client.fetch('*[references($refs)]', {refs}, {perspective: 'raw'})
       const tx = client.transaction()
       for (const doc of docs) {
         const {_rev, _updatedAt, _createdAt, ...rest} = clean(doc)
         if (rest._type === 'project' && !(rest.images || []).length) tx.delete(rest._id)
         else tx.createOrReplace(rest)
       }
-      await tx.commit()
-      await client.delete(ref).catch(() => null)
-      hashes.current.delete(ref)
+      if (docs.length) await tx.commit()
+      for (const ref of refs) {
+        await client.delete(ref).catch(() => null)
+        hashes.current.delete(ref)
+      }
+      setSelected(new Set())
     } catch (e) {
-      setLog((l) => [{name: `delete-${ref}`, status: `Couldn't delete that photo: ${e.message || e}`}, ...l])
+      setLog((l) => [{name: `delete-${Date.now()}`, status: `Couldn't delete: ${e.message || e}`}, ...l])
     }
-    setRemoving(null)
+    setRemoving(new Set())
     load()
   }
 
@@ -314,7 +327,7 @@ export function HiRes() {
           looks, before anything is uploaded. If it's a bigger version of a photo you have, it replaces it everywhere it's used (people,
           Selects and home page spot stay) and the old file is deleted. If you already have it at the same size or bigger,
           nothing is uploaded. If it isn't on your site, nothing is uploaded unless you choose a shoot to add it to. Below: photos under{' '}
-          {LIMIT}px. Click one to replace just that one, or × to take it off your site. Changes go live in about a minute.
+          {LIMIT}px. Click one to replace just that one, or tick photos to delete them. Changes go live in about a minute.
         </Text>
 
         <Card
@@ -431,54 +444,87 @@ export function HiRes() {
         ) : (
           <Stack space={4}>
             <Text size={1}>
-              <Badge tone="caution">{total}</Badge> low-res photo{total === 1 ? '' : 's'}
+              <Badge tone="caution">{total}</Badge> low-res photo{total === 1 ? '' : 's'}. Tick the ones you don't want on your site to delete them.
             </Text>
+            {selected.size > 0 && (
+              <Card padding={3} radius={2} tone="critical" shadow={2} style={{position: 'sticky', top: 8, zIndex: 5}}>
+                <Flex gap={3} align="center" wrap="wrap">
+                  {confirmBulk ? (
+                    <>
+                      <Text size={1} weight="semibold">
+                        Delete {selected.size} photo{selected.size === 1 ? '' : 's'} from your site for good?
+                      </Text>
+                      <Button tone="critical" text={removing.size ? 'Deleting…' : 'Yes, delete'} disabled={!!removing.size} onClick={() => removeMany([...selected])} />
+                      <Button mode="ghost" text="Cancel" onClick={() => setConfirmBulk(false)} />
+                    </>
+                  ) : (
+                    <>
+                      <Text size={1} weight="semibold">
+                        {selected.size} selected
+                      </Text>
+                      <Button tone="critical" text={`Delete ${selected.size}`} onClick={() => setConfirmBulk(true)} />
+                      <Button mode="ghost" text="Clear" onClick={() => setSelected(new Set())} />
+                    </>
+                  )}
+                </Flex>
+              </Card>
+            )}
             {low.map((s) => (
               <Stack space={2} key={s._id}>
-                <Text size={1} weight="semibold">
-                  {s.title}
-                </Text>
+                <Flex gap={3} align="center">
+                  <Text size={1} weight="semibold">
+                    {s.title}
+                  </Text>
+                  <Button
+                    mode="bleed"
+                    fontSize={1}
+                    padding={1}
+                    text={s.imgs.every((i) => selected.has(i.ref)) ? 'Unselect all' : 'Select all'}
+                    onClick={() =>
+                      setSelected((s0) => {
+                        const n = new Set(s0)
+                        const all = s.imgs.every((i) => n.has(i.ref))
+                        s.imgs.forEach((i) => (all ? n.delete(i.ref) : n.add(i.ref)))
+                        return n
+                      })
+                    }
+                  />
+                </Flex>
                 <Grid columns={[3, 5, 8]} gap={2}>
-                  {s.imgs.map((i) => (
-                    <div key={i._key} style={{position: 'relative', borderRadius: 4, overflow: 'hidden', opacity: removing === i.ref ? 0.4 : 1}}>
-                      <button
-                        type="button"
-                        onClick={() => pickFor(i.ref)}
-                        title="Click to replace this photo with a bigger file"
-                        style={{all: 'unset', display: 'block', width: '100%', cursor: 'pointer'}}
+                  {s.imgs.map((i) => {
+                    const on = selected.has(i.ref)
+                    return (
+                      <div
+                        key={i._key}
+                        style={{
+                          position: 'relative',
+                          borderRadius: 4,
+                          overflow: 'hidden',
+                          opacity: removing.has(i.ref) ? 0.35 : 1,
+                          outline: on ? '3px solid #e5484d' : 'none',
+                          outlineOffset: -3,
+                        }}
                       >
-                        <img src={url(i.ref, 240)} alt="" loading="lazy" style={{display: 'block', width: '100%', aspectRatio: '4 / 5', objectFit: 'cover'}} />
-                      </button>
-                      <span style={{position: 'absolute', bottom: 3, left: 3, background: '#fff', color: '#000', fontSize: 10, padding: '1px 4px', borderRadius: 3}}>
-                        {parse(i.ref).w}×{parse(i.ref).h}
-                      </span>
-                      {confirming === i.ref ? (
-                        <div
-                          style={{position: 'absolute', inset: 0, background: 'rgba(0,0,0,.78)', color: '#fff', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 6, padding: 6, textAlign: 'center', fontSize: 11}}
-                        >
-                          <div>Take this photo off your site?</div>
-                          <div style={{display: 'flex', gap: 6}}>
-                            <button type="button" onClick={() => removePhoto(i.ref)} style={{background: '#e5484d', color: '#fff', border: 0, borderRadius: 3, padding: '3px 8px', cursor: 'pointer', fontSize: 11}}>
-                              Delete
-                            </button>
-                            <button type="button" onClick={() => setConfirming(null)} style={{background: '#fff', color: '#000', border: 0, borderRadius: 3, padding: '3px 8px', cursor: 'pointer', fontSize: 11}}>
-                              Keep
-                            </button>
-                          </div>
-                        </div>
-                      ) : (
                         <button
                           type="button"
-                          onClick={() => setConfirming(i.ref)}
-                          title="Don't want this one on your site? Delete it."
-                          aria-label="Delete this photo"
-                          style={{position: 'absolute', top: 4, right: 4, width: 22, height: 22, borderRadius: 11, border: 0, background: 'rgba(0,0,0,.65)', color: '#fff', cursor: 'pointer', fontSize: 14, lineHeight: '22px', padding: 0}}
+                          onClick={() => (selected.size ? toggleSel(i.ref) : pickFor(i.ref))}
+                          title={selected.size ? 'Select' : 'Click to replace this photo with a bigger file'}
+                          style={{all: 'unset', display: 'block', width: '100%', cursor: 'pointer'}}
                         >
-                          ×
+                          <img src={url(i.ref, 240)} alt="" loading="lazy" style={{display: 'block', width: '100%', aspectRatio: '4 / 5', objectFit: 'cover'}} />
                         </button>
-                      )}
-                    </div>
-                  ))}
+                        <span style={{position: 'absolute', bottom: 3, left: 3, background: '#fff', color: '#000', fontSize: 10, padding: '1px 4px', borderRadius: 3}}>
+                          {parse(i.ref).w}×{parse(i.ref).h}
+                        </span>
+                        <label
+                          title="Select to delete"
+                          style={{position: 'absolute', top: 4, right: 4, width: 24, height: 24, borderRadius: 4, background: on ? '#e5484d' : 'rgba(0,0,0,.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer'}}
+                        >
+                          <input type="checkbox" checked={on} onChange={() => toggleSel(i.ref)} style={{width: 15, height: 15, margin: 0, cursor: 'pointer'}} />
+                        </label>
+                      </div>
+                    )
+                  })}
                 </Grid>
               </Stack>
             ))}
